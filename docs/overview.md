@@ -25,7 +25,8 @@ authenticate workloads across data halls.
 Kubernetes and DPUService Pods receive DSX JWT-SVIDs through an injected
 token-fetcher sidecar. KubeVirt VMs request DSX JWT-SVIDs from DSX IMDS. Paired
 bare-metal hosts use DSX JWT-SVIDs from DPU-hosted DSX IMDS to attest their SPIRE
-agents. See the
+agents. VMs can use their base VM DSX JWT-SVIDs to attest SPIRE agents inside
+the guest through the same `dsx_imds` plugins. See the
 [user guide](../examples/README.md) for requests and verification examples.
 
 See [Architecture](architecture.md) for identity delivery and the
