@@ -69,14 +69,14 @@ func (v *Verifier) Verify(ctx context.Context, rawToken string) (spiffeid.ID, er
 	if err != nil {
 		return spiffeid.ID{}, fmt.Errorf("parse host subject: %w", err)
 	}
-	// Any path after the BM resource narrows the identity and must not gain the
+	// Any path after the BM or VM resource narrows the identity and must not gain the
 	// authority to attest a SPIRE node.
-	if parsedSubject.ResourceType != identity.ResourceBM || len(parsedSubject.Path) != 0 {
-		return spiffeid.ID{}, fmt.Errorf("attestation subject must identify a base host")
+	if (parsedSubject.ResourceType != identity.ResourceBM && parsedSubject.ResourceType != identity.ResourceVM) || len(parsedSubject.Path) != 0 {
+		return spiffeid.ID{}, fmt.Errorf("attestation subject must identify a base host or VM")
 	}
 
 	agentID, err := spiffeid.FromSegments(v.trustDomain,
-		"spire", "agent", "dsx_imds", "tenant", parsedSubject.Tenant, "bm", parsedSubject.ResourceID)
+		"spire", "agent", "dsx_imds", "tenant", parsedSubject.Tenant, string(parsedSubject.ResourceType), parsedSubject.ResourceID)
 	if err != nil {
 		return spiffeid.ID{}, fmt.Errorf("build host agent ID: %w", err)
 	}

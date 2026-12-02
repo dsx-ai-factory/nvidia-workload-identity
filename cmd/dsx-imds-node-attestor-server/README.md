@@ -1,8 +1,15 @@
 # DSX IMDS NodeAttestor Server Plugin
 
 `dsx-imds-node-attestor-server` is the server half of [SPIRE](https://spiffe.io/docs/latest/spire-about/)'s custom
-`dsx_imds` NodeAttestor. It verifies the host DSX JWT-SVID received from the agent
-plugin and returns the DSX subject as a reattestable SPIRE agent ID.
+`dsx_imds` NodeAttestor. It verifies the bare-metal host or VM DSX JWT-SVID
+received from the agent plugin and returns a reattestable SPIRE agent ID.
+Only base `/bm/<id>` and `/vm/<id>` subjects can attest a node. Additional path
+pairs, including roles and processes, are rejected.
+
+For example, `spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7` produces
+`spiffe://<trust-domain>/spire/agent/dsx_imds/tenant/tenant-2/vm/vm-7`.
+The SPIRE registration must use that agent ID as its parent. Bare-metal
+subjects retain `/bm/` in the agent ID.
 
 ```mermaid
 sequenceDiagram
