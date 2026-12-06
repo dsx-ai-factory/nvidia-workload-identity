@@ -94,6 +94,9 @@ release tags and notes. GitLab owns NGC publication and verification.
 Enable mirror-triggered pipelines only after this configuration is merged.
 To check the release runner tools without publishing, run a GitLab pipeline on
 `master` with `RELEASE_PREFLIGHT=true`.
+The pinned release image supplies Skopeo. Release preflight, RC verification and
+stable promotion check support for `copy --all --preserve-digests` before using
+release credentials.
 
 ## Contributing
 
