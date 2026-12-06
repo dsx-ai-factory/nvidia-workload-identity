@@ -1,6 +1,6 @@
 include:
   - project: cds/cicd-pipelines
-    ref: 2.0.7
+    ref: 2.6.13
     file: /templates/pipeline.yml
   - local: .gitlab/ci/artifacts.yml
     rules:
@@ -60,9 +60,5 @@ cds-pulse-unused:
     - when: never
 
 cds-pulse-oss-unused:
-  rules:
-    - when: never
-
-check-envvars:
   rules:
     - when: never

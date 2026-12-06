@@ -75,6 +75,10 @@ requirements.
 
 ### GitLab CI
 
+Submit CI changes through GitHub, including changes to `.gitlab-ci.yml` and
+`.gitlab/`. Do not merge changes directly into the GitLab pull mirror. Those
+commits diverge from GitHub and can stop release tags from syncing and publishing.
+
 The GitLab mirror runs SonarQube analysis against the existing
 [project](https://sonar.nvidia.com/dashboard?id=NBUSW_DSX_DSX_nvidia-workload-identity).
 Its analysis token comes from Vault. This job does not register releases in nSpect.
