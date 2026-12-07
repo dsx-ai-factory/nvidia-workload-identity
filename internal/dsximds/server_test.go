@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -79,13 +80,14 @@ func TestVerifyHostAttestation(t *testing.T) {
 	}
 
 	tests := []struct {
-		name     string
-		issuer   string
-		subject  string
-		audience jwt.Audience
-		expiry   time.Time
-		want     string
-		wantErr  bool
+		name        string
+		issuer      string
+		subject     string
+		audience    jwt.Audience
+		expiry      time.Time
+		want        string
+		wantErr     bool
+		wantErrText string
 	}{
 		{
 			name:     "base host",
@@ -104,9 +106,9 @@ func TestVerifyHostAttestation(t *testing.T) {
 		{name: "VM wrong issuer", issuer: "https://wrong.example", subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
 		{name: "VM wrong audience", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"wrong"}, expiry: time.Now().Add(time.Minute), wantErr: true},
 		{name: "VM expired", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(-time.Minute), wantErr: true},
-		{name: "VM process", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/process/agent", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "VM role", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/role/trainer", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "host process", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7/process/agent", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
+		{name: "VM process", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/process/agent", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true, wantErrText: "extra path segments"},
+		{name: "VM role", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/role/trainer", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true, wantErrText: "extra path segments"},
+		{name: "host process", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7/process/agent", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true, wantErrText: "extra path segments"},
 	}
 
 	for _, test := range tests {
@@ -122,6 +124,9 @@ func TestVerifyHostAttestation(t *testing.T) {
 			got, err := verifier.Verify(context.Background(), token)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("error = %v, wantErr %v", err, test.wantErr)
+			}
+			if test.wantErrText != "" && (err == nil || !strings.Contains(err.Error(), test.wantErrText)) {
+				t.Fatalf("error = %v, want error containing %q", err, test.wantErrText)
 			}
 			if !test.wantErr && got.String() != test.want {
 				t.Fatalf("agent ID = %q, want %q", got, test.want)
