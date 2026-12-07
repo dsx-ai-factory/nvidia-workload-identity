@@ -131,6 +131,11 @@ bare-metal host and VM SPIRE agents. Node attestation accepts only base
 path pairs cannot attest a node. Workload registrations must use the matching
 agent ID as their parent.
 
+Any process in a VM that can reach DSX IMDS can request the VM's node
+attestation credential. The credential establishes only the VM's identity.
+Trust workload identities registered under a tenant-controlled VM's agent ID
+only to the extent you trust the tenant.
+
 The [NVIDIA Workload Identity Keys Proxy CSI
 Driver](../cmd/dsx-identity-keys-proxy-csi/README.md) carries VM exchange
 requests, and [DSX IMDS Network Setup](../cmd/dsx-imds-network-setup/README.md)
