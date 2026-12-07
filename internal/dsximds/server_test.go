@@ -84,31 +84,31 @@ func TestVerifyHostAttestation(t *testing.T) {
 		issuer      string
 		subject     string
 		audience    jwt.Audience
-		expiry      time.Time
+		expiresIn   time.Duration
 		want        string
 		wantErr     bool
 		wantErrText string
 	}{
 		{
-			name:     "base host",
-			issuer:   testIssuer,
-			subject:  "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7",
-			audience: jwt.Audience{"spire-server"},
-			expiry:   time.Now().Add(time.Minute),
-			want:     "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7",
+			name:      "base host",
+			issuer:    testIssuer,
+			subject:   "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7",
+			audience:  jwt.Audience{"spire-server"},
+			expiresIn: time.Minute,
+			want:      "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7",
 		},
-		{name: "wrong issuer", issuer: "spiffe://wrong.example", subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "wrong audience", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"wrong"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "extra audience", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server", "extra"}, expiry: time.Now().Add(time.Minute), want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7"},
-		{name: "expired", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(-time.Minute), wantErr: true},
-		{name: "generic resource", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/cluster/cluster-1", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "base VM", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/tenant-2/vm/vm-7"},
-		{name: "VM wrong issuer", issuer: "https://wrong.example", subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "VM wrong audience", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"wrong"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "VM expired", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(-time.Minute), wantErr: true},
-		{name: "VM process", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/process/agent", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true, wantErrText: "extra path segments"},
-		{name: "VM role", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/role/trainer", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true, wantErrText: "extra path segments"},
-		{name: "host process", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7/process/agent", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true, wantErrText: "extra path segments"},
+		{name: "wrong issuer", issuer: "spiffe://wrong.example", subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true},
+		{name: "wrong audience", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"wrong"}, expiresIn: time.Minute, wantErr: true},
+		{name: "extra audience", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server", "extra"}, expiresIn: time.Minute, want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7"},
+		{name: "expired", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server"}, expiresIn: -time.Minute, wantErr: true},
+		{name: "generic resource", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/cluster/cluster-1", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true},
+		{name: "base VM", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/tenant-2/vm/vm-7"},
+		{name: "VM wrong issuer", issuer: "https://wrong.example", subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true},
+		{name: "VM wrong audience", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"wrong"}, expiresIn: time.Minute, wantErr: true},
+		{name: "VM expired", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiresIn: -time.Minute, wantErr: true},
+		{name: "VM process", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/process/agent", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: "extra path segments"},
+		{name: "VM role", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/role/trainer", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: "extra path segments"},
+		{name: "host process", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7/process/agent", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: "extra path segments"},
 	}
 
 	for _, test := range tests {
@@ -119,7 +119,7 @@ func TestVerifyHostAttestation(t *testing.T) {
 				Issuer:   test.issuer,
 				Subject:  test.subject,
 				Audience: test.audience,
-				Expiry:   jwt.NewNumericDate(test.expiry),
+				Expiry:   jwt.NewNumericDate(time.Now().Add(test.expiresIn)),
 			})
 			got, err := verifier.Verify(context.Background(), token)
 			if (err != nil) != test.wantErr {
