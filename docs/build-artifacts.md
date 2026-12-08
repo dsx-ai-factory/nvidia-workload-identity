@@ -5,8 +5,7 @@
 Use Git, Docker with Buildx, and [mise](https://mise.jdx.dev/) for the
 [pinned Helm CLI](../mise.toml). Set `RELEASE_TAG` to the
 [release tag](https://github.com/dsx-ai-factory/nvidia-workload-identity/releases),
-including its `v` prefix. Set `IMAGE_REPO` to your registry and repository
-prefix. Your clusters must be able to pull images from this registry.
+including its `v` prefix. Set `IMAGE_REPO` to your registry and repository prefix.
 
 ```bash
 RELEASE_TAG='<release-tag>'
