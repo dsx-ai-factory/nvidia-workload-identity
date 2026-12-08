@@ -92,6 +92,3 @@ For DPF, publish the enabled child charts to a
 [Helm repository](https://helm.sh/docs/topics/chart_repository/) reachable by DPF.
 Set `dpuService.imds.helmChart.repoURL` for `dsx-imds` and
 `dpuService.tokenFetcher.helmChart.repoURL` for `dsx-token-fetcher`.
-
-Obtain BlueField firmware and boot artifacts through the
-[DPF deployment documentation](https://networking-docs.nvidia.com/dpf/).
