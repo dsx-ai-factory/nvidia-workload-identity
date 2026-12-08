@@ -1,20 +1,12 @@
 # Build NVIDIA Workload Identity artifacts
 
-Build the container images and Helm charts from the
-[GitHub release](https://github.com/dsx-ai-factory/nvidia-workload-identity/releases)
-selected for your deployment. Use the same version for the image tags and chart
-packages.
-
 ## Check out the source
 
-Use Git, Docker with Buildx, and [mise](https://mise.jdx.dev/) to run the
-[pinned Helm CLI](../mise.toml). The build downloads base images and language
-dependencies from the sources in the Dockerfiles and dependency manifests. Use
-a registry that the management cluster and any DPU clusters can reach.
-
-Replace `<release-tag>` with the GitHub tag for your deployment, including its
-`v` prefix. Replace `registry.example.com/workload-identity` with your image
-registry and repository prefix.
+Use Git, Docker with Buildx, and [mise](https://mise.jdx.dev/) for the
+[pinned Helm CLI](../mise.toml). Set `RELEASE_TAG` to the
+[release tag](https://github.com/dsx-ai-factory/nvidia-workload-identity/releases),
+including its `v` prefix. Set `IMAGE_REPO` to a registry and repository prefix
+reachable from your clusters.
 
 ```bash
 RELEASE_TAG='<release-tag>'
@@ -29,25 +21,12 @@ docker login "${IMAGE_REPO%%/*}"
 
 ## Build and push container images
 
-Use the Linux architectures of the nodes that will run the images. The commands
-below build for `linux/amd64` and `linux/arm64`, the platforms built by [CI](../.github/workflows/ci.yml).
-Select a [Buildx builder](https://docs.docker.com/build/building/multi-platform/)
-that supports both platforms or specify the single platform you need.
+Use a [multi-platform builder](https://docs.docker.com/build/building/multi-platform/)
+or change `--platform` to match the nodes that will run the images.
 
-| Image | Dockerfile | Build inputs |
-| --- | --- | --- |
-| `dsx-identity-keys` | [`Dockerfile`](../Dockerfile) | Target and `BINARY` both match the image name |
-| `dsx-token-fetcher` | [`Dockerfile`](../Dockerfile) | Target and `BINARY` both match the image name |
-| `metadata-service` | [`Dockerfile`](../Dockerfile) | Target and `BINARY` both match the image name |
-| `dsx-imds-network-setup` | [`Dockerfile`](../Dockerfile) | Target and `BINARY` both match the image name |
-| `dsx-identity-keys-proxy-csi` | [`Dockerfile`](../Dockerfile) | Target and `BINARY` both match the image name |
-| `dsx-identity-controller` | [`Dockerfile`](../Dockerfile) | Target and `BINARY` both match the image name |
-| `dsx-spire-server` | [`Dockerfile.spire`](../Dockerfile.spire) | Target `dsx-spire-server` |
-| `dsx-spire-agent` | [`Dockerfile.spire`](../Dockerfile.spire) | Target `dsx-spire-agent` |
-| `dsx-kata-uds-proxy` | [`kata-uds-proxy/Dockerfile`](../kata-uds-proxy/Dockerfile) | Default target |
-
-Run this command from the repository root for each image that uses `Dockerfile`,
-setting `IMAGE` to its name in the table.
+Run this command for each image built by the root [`Dockerfile`](../Dockerfile).
+Set `IMAGE` to `dsx-identity-keys`, `dsx-token-fetcher`, `metadata-service`,
+`dsx-imds-network-setup`, `dsx-identity-keys-proxy-csi`, or `dsx-identity-controller`.
 
 ```bash
 IMAGE=dsx-identity-keys
@@ -56,9 +35,7 @@ docker buildx build --platform linux/amd64,linux/arm64 \
   --tag "$IMAGE_REPO/$IMAGE:$VERSION" --push .
 ```
 
-Build the SPIRE images with `Dockerfile.spire`. The server image includes the
-`dsx_imds` and `dpu_hw` server plugins. The agent image includes the `dsx_imds`
-agent plugin for hosts that use DSX IMDS attestation.
+Build the SPIRE server and agent images with [`Dockerfile.spire`](../Dockerfile.spire).
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
@@ -69,7 +46,7 @@ docker buildx build --platform linux/amd64,linux/arm64 \
   --tag "$IMAGE_REPO/dsx-spire-agent:$VERSION" --push .
 ```
 
-For Kata Containers, build the proxy image from the repository root.
+For Kata Containers, build `dsx-kata-uds-proxy`.
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
@@ -79,11 +56,9 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 
 ## Package Helm charts
 
-Download the locked SPIRE dependency and package the four charts. Helm writes
-one `.tgz` file per chart to the current directory. Obtain the matching
-`spire-crds` chart from the same upstream Helm repository. See the
-[chart prerequisites](../charts/dsx-identity/README.md#prerequisites) for the
-other components required by each deployment option.
+Obtain the matching `spire-crds` chart from the upstream SPIRE repository below.
+See the [chart prerequisites](../charts/dsx-identity/README.md#prerequisites) for
+other deployment dependencies.
 
 ```bash
 mise exec helm -- helm repo add spiffe https://spiffe.github.io/helm-charts-hardened/
@@ -93,43 +68,30 @@ mise exec helm -- helm package --version "$VERSION" --app-version "$VERSION" \
   charts/dsx-token-fetcher-example
 ```
 
-| Chart | Use |
-| --- | --- |
-| [`dsx-identity`](../charts/dsx-identity/README.md) | Installs an identity shard |
-| [`dsx-imds`](../charts/dsx-imds/README.md) | Deploys the metadata service in a DPU cluster |
-| [`dsx-token-fetcher`](../charts/dsx-token-fetcher/README.md) | Installs token-fetcher admission in a DPU cluster |
-| [`dsx-token-fetcher-example`](../charts/dsx-token-fetcher-example/README.md) | Runs an example token consumer |
-
 ## Use the artifacts
 
 Follow the [Helm install instructions](../charts/dsx-identity/README.md#install)
-with `./dsx-identity-$VERSION.tgz` as the chart argument. In your shard values
-file, set `global.imageTag` to the built image tag and set the image repositories
-for the components you enable. The paths below are relative to the root of the
-shard values file.
+with `./dsx-identity-$VERSION.tgz` as the chart argument. Set `global.imageTag`
+and the image values for the components you enable.
 
 | Image | Shard values |
 | --- | --- |
 | `dsx-identity-keys` | `identityKeys.image.repository` |
-| `dsx-token-fetcher` | `podTokenFetcher.image.repository` and `podTokenFetcher.image.tag`. DPF also receives these values for DPU token-fetcher admission. |
-| `metadata-service` | `vmSupport.metadataService.image.repository` for VMs. For DPUs, set `dpuService.imds.image.repository` and `dpuService.imds.image.tag`. |
+| `dsx-token-fetcher` | `podTokenFetcher.image.repository` and `podTokenFetcher.image.tag` |
+| `metadata-service` | `vmSupport.metadataService.image.repository` for VMs. `dpuService.imds.image.repository` and `dpuService.imds.image.tag` for DPUs. |
 | `dsx-imds-network-setup` | `vmSupport.imdsNetworkSetup.image.repository` |
 | `dsx-identity-keys-proxy-csi` | `vmSupport.identityKeysProxyCsi.image.repository` |
 | `dsx-identity-controller` | `identityController.image.repository` |
 | `dsx-spire-server` | `spire.spire-server.image.registry`, `spire.spire-server.image.repository`, and `spire.spire-server.image.tag`. Put the registry hostname in `registry` and the remaining image path in `repository`. |
 | `dsx-kata-uds-proxy` | `kataSupport.image.repository` |
 
-Provision `dsx-spire-agent` through your host provisioning workflow. See the
-[host agent configuration](../charts/dsx-identity/README.md#configuration).
-If your registry requires authentication, configure the corresponding pull
-credentials in each cluster. See the chart's [`imagePullSecrets` settings](../charts/dsx-identity/README.md#configuration).
+Use `dsx-spire-agent` for [host provisioning](../charts/dsx-identity/README.md#configuration).
+Set `imagePullSecrets` if the image registry requires authentication.
 
-For DPF, publish the `dsx-imds` and `dsx-token-fetcher` packages that you use
-to a [Helm repository](https://helm.sh/docs/topics/chart_repository/) reachable
-by DPF. Set `dpuService.imds.helmChart.repoURL`
-and `dpuService.tokenFetcher.helmChart.repoURL` for the enabled services. Each
-service uses the parent chart version unless you set its `helmChart.version`.
+For DPF, publish the enabled child charts to a
+[Helm repository](https://helm.sh/docs/topics/chart_repository/) reachable by DPF.
+Set `dpuService.imds.helmChart.repoURL` for `dsx-imds` and
+`dpuService.tokenFetcher.helmChart.repoURL` for `dsx-token-fetcher`.
 
 Obtain BlueField firmware and boot artifacts through the
 [DPF deployment documentation](https://networking-docs.nvidia.com/dpf/).
-NVIDIA Workload Identity supplies the images and charts listed above.
