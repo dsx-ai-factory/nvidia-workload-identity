@@ -27,9 +27,6 @@ cd nvidia-workload-identity
 docker login "${IMAGE_REPO%%/*}"
 ```
 
-The pinned DPF submodule supplies the `dpu-hw-server` source for the SPIRE server
-image. If the source is already checked out, run `git submodule update --init --recursive`.
-
 ## Build and push container images
 
 Use the Linux architectures of the nodes that will run the images. The commands
