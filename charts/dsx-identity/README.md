@@ -408,8 +408,7 @@ credential.
 
 ### Install
 
-For a source-based install, follow the [build guide](../../docs/build-artifacts.md)
-to push the images to your registry and package the chart.
+See [Build artifacts](../../docs/build-artifacts.md) for source builds.
 
 ```bash
 helm upgrade --install dsx-identity <oci-chart-reference> \

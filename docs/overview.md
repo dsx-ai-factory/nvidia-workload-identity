@@ -38,8 +38,7 @@ once per identity shard. The chart README covers prerequisites, configuration,
 and optional [DPF](https://github.com/NVIDIA/doca-platform) integration, including the [DSX IMDS](../charts/dsx-imds/README.md)
 and [DPU token-fetcher admission](../charts/dsx-token-fetcher/README.md) child charts.
 
-For a source-based deployment, [build the images and package the charts](build-artifacts.md).
-Push the images to a registry your clusters can reach.
+See [Build artifacts](build-artifacts.md) for source builds.
 
 ## Components
 
