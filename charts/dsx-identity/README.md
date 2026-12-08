@@ -408,8 +408,8 @@ credential.
 
 ### Install
 
-To build the images and package the chart for your registry, see
-[Build NVIDIA Workload Identity artifacts](../../docs/build-artifacts.md).
+For a source-based install, follow the [build guide](../../docs/build-artifacts.md)
+to push the images to your registry and package the chart.
 
 ```bash
 helm upgrade --install dsx-identity <oci-chart-reference> \
