@@ -16,6 +16,7 @@ across data halls.
 ## Documentation
 
 - [Overview](docs/overview.md) describes hardware-backed identity, SVID delivery, and deployment.
+- [Build artifacts](docs/build-artifacts.md) covers building container images and packaging Helm charts from source.
 - [Architecture](docs/architecture.md) describes the identity hierarchy and identity delivery.
 - [Identity contract](docs/identity-contract.md) defines DSX JWT-SVID subjects and the host and VM flows.
 - [Observability](docs/observability.md) covers logs, metrics, and traces.
