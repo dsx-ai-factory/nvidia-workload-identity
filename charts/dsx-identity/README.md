@@ -19,6 +19,23 @@ the Identity Controller, Kata support, and DPF child-chart resources.
 
 ## Configuration
 
+### Values reference
+
+See [values.yaml](values.yaml) for all chart defaults.
+
+| Feature | Enabled by default | Requirements when enabled |
+|---|---|---|
+| SPIRE | Yes | Set `global.spire.trustDomain`, `global.spire.clusterName`, and `global.spire.jwtIssuer`. Set `global.operatorTenant` to a lowercase DNS label that matches the controller-manager's `OPERATOR_TENANT`. |
+| Identity Keys | Yes | Set `global.dsx.jwtIssuer` to an HTTPS URL with only a dotted lowercase DNS hostname. Set `global.dsx.region`, `global.dsx.partition`, and `identityKeys.jwksURL`. Create the [signing Secrets](#secrets). |
+| NATS key sharing | Yes | Set a unique `identityKeys.shardID` within the shared bucket and set `identityKeys.nats.serverURL`. Under `identityKeys.nats.auth`, `mode` defaults to `none`. For `oauth2`, set `credentialsSecret` and `issuerURL`. `credentialsKey` defaults to `credentials.json`. |
+| Pod token fetching (`podTokenFetcher.enabled`) | Yes | Requires `spire.enabled`. Set `podTokenFetcher.identityKeysURL` to the exchange endpoint reachable from Pods. |
+| VM identity | No | Set `vmSupport.identityKeysProxy.target`. Set `vmSupport.identityKeysProxy.httpHost` if the proxy connects to an HTTP virtual host through TLS. |
+| DPU identity | IMDS only | If either DPU IMDS or DPU token fetching is enabled, set `dpuService.identityKeysURL` to the exchange endpoint reachable from DPU clusters. |
+| Identity Controller | No | Set `global.spire.trustDomain` and `global.operatorTenant`. If DPU IMDS is disabled, set `identityController.dpuMetadataSelectors`. |
+| Kata | No | Requires `spire.enabled`. |
+
+### Example values
+
 ```yaml
 global:
   # Tenant encoded in identities for operator-owned DPUs, workers, and Pods.
