@@ -161,9 +161,15 @@ spec:
                   drop: ["ALL"]
                 },
                 readOnlyRootFilesystem: true,
-                runAsGroup: 0,
-                runAsNonRoot: false,
-                runAsUser: 0
+                runAsGroup: 1000,
+                runAsNonRoot: true,
+                runAsUser: 1000,
+                {{- /* Omit the field to inherit the Pod's seccomp profile when set. */}}
+                ?seccompProfile: has(object.spec.securityContext) && has(object.spec.securityContext.seccompProfile)
+                  ? optional.none()
+                  : optional.of(Object.spec.initContainers.securityContext.seccompProfile{
+                      type: "RuntimeDefault"
+                    })
               },
               {{- with .Values.podTokenFetcher.startupProbe }}
               startupProbe: Object.spec.initContainers.startupProbe{

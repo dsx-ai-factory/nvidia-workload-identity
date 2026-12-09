@@ -25,7 +25,8 @@ mkdir -p "$(dirname "$SOCK_PATH")"
 
 rm -f "$SOCK_PATH"
 
-# Always conenct to host vsock (CID 2)
+# Match SPIRE's Workload API socket mode so clients with any GID can connect.
+# Always connect to host vsock (CID 2).
 exec socat -d -d \
-    "UNIX-LISTEN:${SOCK_PATH},fork,reuseaddr" \
+    "UNIX-LISTEN:${SOCK_PATH},fork,reuseaddr,mode=0777" \
     "VSOCK-CONNECT:2:${VSOCK_PORT}"
