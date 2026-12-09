@@ -9,6 +9,7 @@ require (
 	github.com/fsnotify/fsnotify v1.7.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-logr/logr v1.4.4
+	github.com/go-openapi/runtime/server-middleware v0.33.2
 	github.com/google/nftables v0.3.0
 	github.com/hashicorp/hcl v1.0.1-vault-5
 	github.com/jellydator/ttlcache/v3 v3.4.1

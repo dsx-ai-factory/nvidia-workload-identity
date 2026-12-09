@@ -10,6 +10,8 @@ github.com/go-jose/go-jose/v4 v4.1.9 (Apache-2.0)
 https://github.com/go-jose/go-jose/blob/v4.1.9/LICENSE
 github.com/go-openapi/jsonreference v1.0.1 (Apache-2.0)
 https://github.com/go-openapi/jsonreference/blob/v1.0.1/LICENSE
+github.com/go-openapi/runtime/server-middleware v0.33.2 (Apache-2.0)
+https://github.com/go-openapi/runtime/blob/server-middleware/v0.33.2/server-middleware/LICENSE
 github.com/go-openapi/swag v0.29.2 (Apache-2.0)
 https://github.com/go-openapi/swag/blob/v0.29.2/LICENSE
 github.com/go-openapi/swag/cmdutils v0.29.2 (Apache-2.0)
