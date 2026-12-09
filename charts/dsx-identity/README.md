@@ -234,10 +234,9 @@ and `sandbox_cgroup_only = true`. The default `nodeSelector` targets
 `imagePullSecrets` applies to chart-owned and admission-injected DSX images.
 Each matched consumer namespace must contain Secrets with the same names.
 
-Native Kubernetes admission policies inject identity sidecars and prevent
-application containers from mounting the Workload API or NVIDIA Workload
-Identity Keys Proxy sockets. Whenever `spire.enabled` is true, validation
-enforces operator Pod service and role label formats.
+Native Kubernetes admission policies inject identity sidecars and their
+volume mounts. Whenever `spire.enabled` is true, validation enforces operator
+Pod service and role label formats.
 
 ## Deploy
 
