@@ -1,10 +1,13 @@
 # Token-fetcher user guide
 
 The injected `dsx-token-fetcher` sidecar exchanges the workload's local [SPIRE](https://spiffe.io/docs/latest/spire-about/)
-JWT-SVID for a DSX JWT-SVID and refreshes the token file before expiry. NVIDIA
-Workload Identity must have Pod token fetching enabled.
+JWT-SVID for a DSX JWT-SVID and refreshes the token file before expiry.
 
 ## Kubernetes Pods
+
+The identity chart enables `podTokenFetcher.enabled` by default. Set
+`podTokenFetcher.identityKeysURL` to the exchange endpoint reachable by the
+Pod. See the [chart values reference](../../charts/dsx-identity/README.md#values-reference).
 
 Add the service label and token-fetcher annotations to the Pod template:
 
@@ -28,11 +31,13 @@ Application containers receive the token through a read-only mount:
 /run/secrets/nvidia.com/dsx/token
 ```
 
-Apply [`non-dpf-pod.yaml`](non-dpf-pod.yaml) and wait for the example token
-reader to become ready:
+Apply [`non-dpf-pod.yaml`](non-dpf-pod.yaml) and check that the init container
+list includes `dsx-token-fetcher`. Then wait for the example token reader to
+become ready and check the token file:
 
 ```bash
 kubectl apply -f examples/token-fetcher/non-dpf-pod.yaml
+kubectl get pod dsx-token-fetcher-example -o jsonpath='{.spec.initContainers[*].name}{"\n"}'
 kubectl wait --for=condition=Ready pod/dsx-token-fetcher-example --timeout=2m
 kubectl exec dsx-token-fetcher-example -- \
   test -s /run/secrets/nvidia.com/dsx/token

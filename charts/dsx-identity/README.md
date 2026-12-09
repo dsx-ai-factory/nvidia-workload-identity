@@ -19,6 +19,9 @@ the Identity Controller, Kata support, and DPF child-chart resources.
 
 ## Configuration
 
+See the [values reference](#values-reference) for settings required by each
+feature.
+
 ```yaml
 global:
   # Tenant encoded in identities for operator-owned DPUs, workers, and Pods.
@@ -238,6 +241,22 @@ Native Kubernetes admission policies inject identity sidecars and prevent
 application containers from mounting the Workload API or NVIDIA Workload
 Identity Keys Proxy sockets. Whenever `spire.enabled` is true, validation
 enforces operator Pod service and role label formats.
+
+## Values reference
+
+See [values.yaml](values.yaml) for chart defaults. This table lists settings
+to check when configuring a deployment.
+
+| Feature | Values and requirements |
+|---|---|
+| SPIRE | Set `global.spire.trustDomain`, `global.spire.clusterName`, and `global.spire.jwtIssuer` for the shard. Use a lowercase DNS label for `global.operatorTenant` and set the same value in the SPIRE controller-manager's `OPERATOR_TENANT`. |
+| Identity Keys | Set `global.dsx.jwtIssuer` to an HTTPS URL with only a dotted lowercase DNS hostname. Set `global.dsx.region`, `global.dsx.partition`, and `identityKeys.jwksURL`. Create both signing Secrets in the release namespace. |
+| NATS key sharing | Set `identityKeys.shardID` to a unique ID within the shared bucket and set `identityKeys.nats.serverURL`. Use `none` or `oauth2` for `identityKeys.nats.auth.mode`. In OAuth2 mode, set `credentialsSecret`, `credentialsKey`, and `issuerURL` under `identityKeys.nats.auth`. |
+| Pod token fetching | `podTokenFetcher.enabled` defaults to `true` and requires `spire.enabled`. Set `podTokenFetcher.identityKeysURL` to the exchange endpoint reachable from Pods. |
+| VM identity | When `vmSupport.enabled` is true, set `vmSupport.identityKeysProxy.target`. Set `vmSupport.identityKeysProxy.httpHost` if the proxy connects to an HTTP virtual host through TLS. |
+| DPU identity | When `dpuService.imds.enabled` or `dpuService.tokenFetcher.enabled` is true, set `dpuService.identityKeysURL` to the exchange endpoint reachable from DPU clusters. For DPU token fetching, match `dpuService.tokenFetcher.spireSocketPath` to the mounted SPIRE socket. |
+| Identity Controller | Set `global.spire.trustDomain` and `global.operatorTenant`. Set `identityController.dpuMetadataSelectors` when DPU IMDS is disabled. |
+| Kata | `kataSupport.enabled` requires `spire.enabled`. Set `kataSupport.runtimeClassNames` to match the deployed Kata RuntimeClasses. |
 
 ## Deploy
 
