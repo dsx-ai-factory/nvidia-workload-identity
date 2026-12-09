@@ -61,6 +61,17 @@ apply [`dpu-service.yaml`](dpu-service.yaml):
 kubectl apply -f examples/token-fetcher/dpu-service.yaml
 ```
 
+## Tracing
+
+Add the [trace collector annotations](../../docs/observability.md) to the Pod
+template when tracing is enabled. Without a collector, set
+`observability.env.OTEL_TRACES_EXPORTER` to `"none"`.
+
+For DPU services, use the same OTLP exporter settings under
+`dpuService.observabilityEnv` and set `OTEL_EXPORTER_OTLP_ENDPOINT` to the DPU
+collector's endpoint. Without a DPU collector, set `OTEL_TRACES_EXPORTER` to
+`"none"` in `dpuService.observabilityEnv`.
+
 ## Consume the token file
 
 Cache the token and watch `/run/secrets/nvidia.com/dsx`, not the token file
