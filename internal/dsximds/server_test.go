@@ -32,7 +32,7 @@ func TestAgentServerIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifier, err := NewVerifier(context.Background(), testIssuer, "spire-server",
-		spiffeid.RequireTrustDomainFromString("k2.internal"), jwksServer(t, key).URL, time.Second)
+		spiffeid.RequireTrustDomainFromString("k2.internal"), jwksServer(t, key).URL, time.Second, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestVerifyHostAttestation(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifier, err := NewVerifier(context.Background(), testIssuer, "spire-server",
-		spiffeid.RequireTrustDomainFromString("k2.internal"), jwksServer(t, key).URL, time.Second)
+		spiffeid.RequireTrustDomainFromString("k2.internal"), jwksServer(t, key).URL, time.Second, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,9 +106,11 @@ func TestVerifyHostAttestation(t *testing.T) {
 		{name: "VM wrong issuer", issuer: "https://wrong.example", subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true},
 		{name: "VM wrong audience", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"wrong"}, expiresIn: time.Minute, wantErr: true},
 		{name: "VM expired", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiresIn: -time.Minute, wantErr: true},
-		{name: "VM process", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/process/agent", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: "extra path segments"},
-		{name: "VM role", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/role/trainer", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: "extra path segments"},
-		{name: "host process", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7/process/agent", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: "extra path segments"},
+		{name: "VM process", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/process/agent", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: `"/vm/vm-7/process/agent" rejected by subject_match`},
+		{name: "VM role", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/role/trainer", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/tenant-2/vm/vm-7"},
+		{name: "host role", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7/role/trainer", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7"},
+		{name: "host process", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7/process/agent", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: `"/bm/host-7/process/agent" rejected by subject_match`},
+		{name: "VM role and process", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/role/trainer/process/agent", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: `"/vm/vm-7/role/trainer/process/agent" rejected by subject_match`},
 	}
 
 	for _, test := range tests {
@@ -148,7 +150,7 @@ func TestRemoteVerifierRejectsWrongSignature(t *testing.T) {
 	}
 	server := jwksServer(t, wrongKey)
 	verifier, err := NewVerifier(context.Background(), testIssuer, "spire-server",
-		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, time.Second)
+		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, time.Second, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +176,7 @@ func TestRemoteVerifierVerifiesTLSCertificate(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	verifier, err := NewVerifier(context.Background(), testIssuer, "spire-server",
-		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, time.Second)
+		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, time.Second, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +254,7 @@ func TestRemoteVerifierTimeoutRecovers(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	verifier, err := NewVerifier(context.Background(), testIssuer, "spire-server",
-		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, 50*time.Millisecond)
+		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, 50*time.Millisecond, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

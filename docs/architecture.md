@@ -241,11 +241,6 @@ allows DPU-hosted DSX IMDS to obtain the paired worker's SPIRE JWT-SVID and
 exchange it for the DSX JWT-SVID returned through link-local IMDS. The worker uses
 that DSX JWT-SVID to attest its local SPIRE agent through `dsx_imds`.
 
-A VM can use its base VM DSX JWT-SVID from IMDS to attest an in-guest SPIRE
-agent through `dsx_imds`. The server preserves the tenant and VM ID in
-`/spire/agent/dsx_imds/tenant/<tenant>/vm/<id>`. Workload registrations for
-that guest agent use this ID as their parent.
-
 For a tenant-assigned host, the `BareMetalInstance` supplies the host-to-DPU
 relationship. Its entry replaces the operator fallback derived from the DPU
 resource.
