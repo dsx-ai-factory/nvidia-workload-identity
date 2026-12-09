@@ -12,7 +12,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"testing"
 	"time"
 
@@ -30,22 +29,6 @@ const testIssuer = "https://ds9.dsx.nvid.id"
 func TestAttest(t *testing.T) {
 	t.Parallel()
 
-	plugin := new(Plugin)
-	if err := plugin.Attest(&fakeAttestStream{ctx: context.Background()}); status.Code(err) != codes.FailedPrecondition {
-		t.Fatalf("unconfigured error = %v", err)
-	}
-	config := testConfig("http://127.0.0.1/jwks")
-	if _, err := plugin.Configure(context.Background(), config); err != nil {
-		t.Fatal(err)
-	}
-	if err := plugin.Attest(&fakeAttestStream{ctx: context.Background(), request: &serverv1.AttestRequest{}}); status.Code(err) != codes.InvalidArgument {
-		t.Fatalf("missing payload error = %v", err)
-	}
-}
-
-func TestConfigureSubjectMatch(t *testing.T) {
-	t.Parallel()
-
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -58,9 +41,18 @@ func TestConfigureSubjectMatch(t *testing.T) {
 	t.Cleanup(jwksServer.Close)
 
 	plugin := new(Plugin)
-	config := testConfig(jwksServer.URL)
+	if err := plugin.Attest(&fakeAttestStream{ctx: context.Background()}); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("unconfigured error = %v", err)
+	}
+	config := &configv1.ConfigureRequest{
+		HclConfiguration:  "jwks_url = \"" + jwksServer.URL + "\"\nissuer = \"" + testIssuer + "\"\naudience = \"spire-server\"",
+		CoreConfiguration: &configv1.CoreConfiguration{TrustDomain: "k2.internal"},
+	}
 	if _, err := plugin.Configure(context.Background(), config); err != nil {
 		t.Fatal(err)
+	}
+	if err := plugin.Attest(&fakeAttestStream{ctx: context.Background(), request: &serverv1.AttestRequest{}}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("missing payload error = %v", err)
 	}
 	const host = "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7"
 	const cluster = "spiffe://operator-1.ds9.dsx.nvid.id/cluster/cluster-7"
@@ -85,13 +77,6 @@ func TestConfigureSubjectMatch(t *testing.T) {
 	}
 	check(host, "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7", codes.OK)
 	defaultHCL := config.HclConfiguration
-	for _, invalid := range []string{"", "subject_path ==", "subject_path", "unknown == 1"} {
-		config.HclConfiguration = defaultHCL + "\nsubject_match = " + strconv.Quote(invalid)
-		if _, err := plugin.Configure(context.Background(), config); status.Code(err) != codes.InvalidArgument {
-			t.Fatalf("configure %s: error = %v, want InvalidArgument", invalid, err)
-		}
-	}
-	check(host, "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7", codes.OK)
 	config.HclConfiguration = defaultHCL + "\n" + `subject_match = "subject_path.matches('^/cluster/[^/]+/zone/[^/]+/role/trainer$')"`
 	if _, err := plugin.Configure(context.Background(), config); err != nil {
 		t.Fatal(err)
@@ -109,33 +94,49 @@ func TestConfigureSubjectMatch(t *testing.T) {
 	check(host, "", codes.Unauthenticated)
 }
 
-func TestConfigureRejectsMissingAudience(t *testing.T) {
+func TestConfigure(t *testing.T) {
 	t.Parallel()
+	const (
+		jwks     = "jwks_url = \"http://127.0.0.1/jwks\"\n"
+		issuer   = "issuer = \"" + testIssuer + "\"\n"
+		audience = "audience = \"spire-server\"\n"
+		base     = jwks + issuer + audience
+		match    = `subject_match = "subject_path.startsWith('/vm/')"`
+	)
+	core := &configv1.CoreConfiguration{TrustDomain: "k2.internal"}
 	plugin := new(Plugin)
-	_, err := plugin.Configure(context.Background(), &configv1.ConfigureRequest{
-		HclConfiguration:  `jwks_url = "http://127.0.0.1/jwks"` + "\n" + `issuer = "` + testIssuer + `"`,
-		CoreConfiguration: &configv1.CoreConfiguration{TrustDomain: "k2.internal"},
-	})
-	if status.Code(err) != codes.InvalidArgument {
-		t.Fatalf("error = %v, want InvalidArgument", err)
+	for _, hcl := range []string{base, base + match} {
+		if _, err := plugin.Configure(t.Context(), &configv1.ConfigureRequest{HclConfiguration: hcl, CoreConfiguration: core}); err != nil {
+			t.Fatalf("configure valid HCL: %v", err)
+		}
 	}
-}
-
-func TestConfigureRejectsMissingCoreTrustDomain(t *testing.T) {
-	t.Parallel()
-	plugin := new(Plugin)
-	_, err := plugin.Configure(context.Background(), &configv1.ConfigureRequest{
-		HclConfiguration: `jwks_url = "http://127.0.0.1/jwks"` + "\n" + `issuer = "` + testIssuer + `"` + "\n" + `audience = "spire-server"`,
-	})
-	if status.Code(err) != codes.InvalidArgument {
-		t.Fatalf("error = %v, want InvalidArgument", err)
-	}
-}
-
-func testConfig(jwksURL string) *configv1.ConfigureRequest {
-	return &configv1.ConfigureRequest{
-		HclConfiguration:  "jwks_url = \"" + jwksURL + "\"\nissuer = \"" + testIssuer + "\"\naudience = \"spire-server\"",
-		CoreConfiguration: &configv1.CoreConfiguration{TrustDomain: "k2.internal"},
+	for _, tc := range []struct {
+		name string
+		hcl  string
+		core *configv1.CoreConfiguration
+	}{
+		{"malformed HCL", base + `subject_match = "unterminated`, core},
+		{"invalid JWKS field type", issuer + audience + `jwks_url = ["invalid"]`, core},
+		{"missing issuer", jwks + audience, core},
+		{"invalid issuer", jwks + audience + `issuer = "not-an-issuer"`, core},
+		{"missing audience", jwks + issuer, core},
+		{"missing core configuration", base, nil},
+		{"invalid trust domain", base, &configv1.CoreConfiguration{TrustDomain: "bad domain"}},
+		{"empty subject match", base + `subject_match = ""`, core},
+		{"invalid CEL syntax", base + `subject_match = "subject_path =="`, core},
+		{"non-boolean match", base + `subject_match = "subject_path"`, core},
+		{"unknown CEL variable", base + `subject_match = "unknown == 1"`, core},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			active := plugin.verifier.Load()
+			_, err := plugin.Configure(t.Context(), &configv1.ConfigureRequest{HclConfiguration: tc.hcl, CoreConfiguration: tc.core})
+			if status.Code(err) != codes.InvalidArgument {
+				t.Fatalf("error = %v, want InvalidArgument", err)
+			}
+			if plugin.verifier.Load() != active {
+				t.Fatal("rejected configuration replaced the active verifier")
+			}
+		})
 	}
 }
 
