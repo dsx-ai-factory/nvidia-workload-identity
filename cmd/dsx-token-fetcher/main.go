@@ -269,7 +269,7 @@ func run() (runErr error) {
 		issuedAt := time.Now()
 		refreshInterval := calculateRefreshTime(issuedAt, expiryTime)
 
-		slog.InfoContext(ctx, "Scheduled DSX JWT refresh", "expires_at", expiryTime, "refresh_in", refreshInterval)
+		slog.InfoContext(ctx, "Scheduled DSX JWT refresh", "expires_at", expiryTime, "refresh_in", refreshInterval.String())
 
 		// Wait until it's time to refresh
 		if err := wait(ctx, refreshInterval); err != nil {
