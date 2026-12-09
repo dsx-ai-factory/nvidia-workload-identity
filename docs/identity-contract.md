@@ -125,11 +125,10 @@ endpoint.
 identity API. The [`dsx_imds` NodeAttestor
 agent](../cmd/dsx-imds-node-attestor-agent/README.md) and [`dsx_imds`
 NodeAttestor server](../cmd/dsx-imds-node-attestor-server/README.md) bootstrap
-bare-metal host and VM SPIRE agents. Node attestation accepts only base
-`/bm/<id>` and `/vm/<id>` subjects and preserves the resource type in
-`/spire/agent/dsx_imds/tenant/<tenant>/<type>/<id>`. Subjects with additional
-path pairs cannot attest a node. Workload registrations must use the matching
-agent ID as their parent.
+bare-metal host and VM SPIRE agents. By default, these nodes can attest with or
+without an assigned role. Node attestation preserves the resource type in
+`/spire/agent/dsx_imds/tenant/<tenant>/<type>/<id>`. Workload registrations
+must use the matching agent ID as their parent.
 
 Any process in a VM that can reach DSX IMDS can request the VM's node
 attestation credential. The credential establishes only the VM's identity.
