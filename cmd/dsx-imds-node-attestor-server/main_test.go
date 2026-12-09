@@ -30,6 +30,22 @@ const testIssuer = "https://ds9.dsx.nvid.id"
 func TestAttest(t *testing.T) {
 	t.Parallel()
 
+	plugin := new(Plugin)
+	if err := plugin.Attest(&fakeAttestStream{ctx: context.Background()}); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("unconfigured error = %v", err)
+	}
+	config := testConfig("http://127.0.0.1/jwks")
+	if _, err := plugin.Configure(context.Background(), config); err != nil {
+		t.Fatal(err)
+	}
+	if err := plugin.Attest(&fakeAttestStream{ctx: context.Background(), request: &serverv1.AttestRequest{}}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("missing payload error = %v", err)
+	}
+}
+
+func TestConfigureSubjectMatch(t *testing.T) {
+	t.Parallel()
+
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -42,18 +58,9 @@ func TestAttest(t *testing.T) {
 	t.Cleanup(jwksServer.Close)
 
 	plugin := new(Plugin)
-	if err := plugin.Attest(&fakeAttestStream{ctx: context.Background()}); status.Code(err) != codes.FailedPrecondition {
-		t.Fatalf("unconfigured error = %v", err)
-	}
-	config := &configv1.ConfigureRequest{
-		HclConfiguration:  "jwks_url = \"" + jwksServer.URL + "\"\nissuer = \"" + testIssuer + "\"\naudience = \"spire-server\"",
-		CoreConfiguration: &configv1.CoreConfiguration{TrustDomain: "k2.internal"},
-	}
+	config := testConfig(jwksServer.URL)
 	if _, err := plugin.Configure(context.Background(), config); err != nil {
 		t.Fatal(err)
-	}
-	if err := plugin.Attest(&fakeAttestStream{ctx: context.Background(), request: &serverv1.AttestRequest{}}); status.Code(err) != codes.InvalidArgument {
-		t.Fatalf("missing payload error = %v", err)
 	}
 	const host = "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7"
 	const cluster = "spiffe://operator-1.ds9.dsx.nvid.id/cluster/cluster-7"
@@ -122,6 +129,13 @@ func TestConfigureRejectsMissingCoreTrustDomain(t *testing.T) {
 	})
 	if status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("error = %v, want InvalidArgument", err)
+	}
+}
+
+func testConfig(jwksURL string) *configv1.ConfigureRequest {
+	return &configv1.ConfigureRequest{
+		HclConfiguration:  "jwks_url = \"" + jwksURL + "\"\nissuer = \"" + testIssuer + "\"\naudience = \"spire-server\"",
+		CoreConfiguration: &configv1.CoreConfiguration{TrustDomain: "k2.internal"},
 	}
 }
 
