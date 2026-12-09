@@ -430,8 +430,33 @@ func TestAcceptHeaderParsing(t *testing.T) {
 			wantErr:      true,
 		},
 		{
-			name:         "media type list is rejected",
+			name:         "explicitly unacceptable type is rejected",
+			acceptHeader: "application/json;q=0",
+			wantErr:      true,
+		},
+		{
+			name:         "wildcard defaults to JSON",
+			acceptHeader: "*/*",
+			wantFormat:   "application/json",
+		},
+		{
+			name:         "type wildcard matches plain text",
+			acceptHeader: "text/*",
+			wantFormat:   "text/plain",
+		},
+		{
+			name:         "media type list is accepted",
 			acceptHeader: "application/json, text/plain",
+			wantFormat:   "application/json",
+		},
+		{
+			name:         "tabs around the list separator are accepted",
+			acceptHeader: "application/xml\t,\ttext/plain",
+			wantFormat:   "text/plain",
+		},
+		{
+			name:         "list without a supported range is rejected",
+			acceptHeader: "application/xml, image/*",
 			wantErr:      true,
 		},
 		{
@@ -441,7 +466,7 @@ func TestAcceptHeaderParsing(t *testing.T) {
 		},
 		{
 			name:         "media type is case insensitive",
-			acceptHeader: "Application/Json",
+			acceptHeader: "application/xml, Application/Json",
 			wantFormat:   "application/json",
 		},
 		{
@@ -453,7 +478,11 @@ func TestAcceptHeaderParsing(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := determineResponseFormat(tt.acceptHeader)
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			if tt.acceptHeader != "" {
+				req.Header.Set("Accept", tt.acceptHeader)
+			}
+			got, err := determineResponseFormat(req)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("error = %v, wantErr %v", err, tt.wantErr)
 			}
