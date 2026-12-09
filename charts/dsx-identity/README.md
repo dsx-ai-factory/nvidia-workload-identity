@@ -191,6 +191,9 @@ audience in `spiffe.nvidia.com/token-audience`. The
 [examples](../../examples/token-fetcher/README.md) cover ordinary Kubernetes
 Pods and DPUService deployment.
 
+The injected token fetcher runs as a non-root user and supports Restricted
+Pod Security.
+
 The fetcher health endpoint and startup probe use
 `podTokenFetcher.startupProbe.httpGet.port` (default `8080`). A Pod can override
 both with `spiffe.nvidia.com/token-fetcher-health-port: "18080"` when another

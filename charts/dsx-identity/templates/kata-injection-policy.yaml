@@ -132,7 +132,8 @@ spec:
                   add: ["MKNOD"]
                 },
                 readOnlyRootFilesystem: true,
-                runAsGroup: 0,
+                {{/* The guest socket group must match the token fetcher. */}}
+                runAsGroup: 1000,
                 runAsNonRoot: false,
                 runAsUser: 0
               },
