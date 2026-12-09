@@ -28,8 +28,9 @@ metadata:
     spiffe.nvidia.com/token-audience: spiffe://ds9.dsx.nvid.id/openbao
 ```
 
-The audience annotation is required on every selected Pod. It names the relying
-party for the local SPIRE JWT-SVID and is preserved in the exchanged DSX JWT-SVID.
+The audience annotation must be non-empty on every selected Pod. It names the
+relying party for the local SPIRE JWT-SVID and is preserved in the exchanged
+DSX JWT-SVID.
 
 The policy adds a native token-fetcher sidecar with a SPIFFE Workload API
 mount. It mounts the exchanged token read-only into every application

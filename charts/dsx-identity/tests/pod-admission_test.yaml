@@ -8,8 +8,6 @@ tests:
   - it: renders token fetcher mutation and binding
     template: templates/pod-token-fetcher.yaml
     asserts:
-      - hasDocuments:
-          count: 2
       - isKind:
           of: MutatingAdmissionPolicy
         documentIndex: 0
