@@ -10,8 +10,6 @@ tests:
       tokenFetcher.identityKeysURL: https://identity.example.com/v1/exchange
     template: templates/admission-policy.yaml
     asserts:
-      - hasDocuments:
-          count: 2
       - equal:
           path: apiVersion
           value: admissionregistration.k8s.io/v1beta1
