@@ -23,9 +23,8 @@ public signing keys through the [DSX Event Bus](https://docs.nvidia.com/dsx-exch
 authenticate workloads across data halls.
 
 Kubernetes and DPUService Pods receive DSX JWT-SVIDs through an injected
-token-fetcher sidecar. KubeVirt VMs request DSX JWT-SVIDs from DSX IMDS. Paired
-bare-metal hosts use DSX JWT-SVIDs from DPU-hosted DSX IMDS to attest their SPIRE
-agents. See the
+token-fetcher sidecar. KubeVirt VMs and paired bare-metal hosts obtain DSX
+JWT-SVIDs through DSX IMDS. See the
 [user guide](../examples/README.md) for requests and verification examples.
 
 See [Architecture](architecture.md) for identity delivery and the
