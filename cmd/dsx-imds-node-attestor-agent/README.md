@@ -3,7 +3,9 @@
 `dsx-imds-node-attestor-agent` is the agent half of [SPIRE](https://spiffe.io/docs/latest/spire-about/)'s custom `dsx_imds`
 NodeAttestor. It requests a host DSX JWT-SVID through the paired DPU intercept and
 [NICo](https://docs.nvidia.com/infra-controller/) IMDS passthrough, then sends that token as the SPIRE
-node-attestation payload.
+node-attestation payload. Inside a VM, it requests the VM DSX JWT-SVID from
+the VM's DSX IMDS endpoint using the same protocol. The server preserves
+`/bm/` or `/vm/` in the resulting SPIRE agent ID.
 
 The external DPU establishes the first local SPIRE identities through
 `dpu_hw`. DSX IMDS selects the host identity beneath that DPU agent and
