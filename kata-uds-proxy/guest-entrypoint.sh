@@ -25,7 +25,7 @@ mkdir -p "$(dirname "$SOCK_PATH")"
 
 rm -f "$SOCK_PATH"
 
-# Always conenct to host vsock (CID 2)
+# Set the socket group explicitly because the shared emptyDir may inherit fsGroup.
 exec socat -d -d \
-    "UNIX-LISTEN:${SOCK_PATH},fork,reuseaddr" \
+    "UNIX-LISTEN:${SOCK_PATH},fork,reuseaddr,group=$(id -g),mode=0660" \
     "VSOCK-CONNECT:2:${VSOCK_PORT}"
