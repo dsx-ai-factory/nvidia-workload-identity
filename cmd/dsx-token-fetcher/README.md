@@ -17,10 +17,9 @@ flowchart LR
 The identity chart injects the sidecar and shared volume through
 `charts/dsx-identity/templates/pod-token-fetcher.yaml`.
 The `spiffe.nvidia.com/inject-dsx-token-fetcher: "true"` annotation selects
-injection. Each selected Pod supplies its token audience through the
-`spiffe.nvidia.com/token-audience` annotation. The `spiffe.nvidia.com/service`
-label independently selects SPIRE registration. The fetcher writes the DSX JWT-SVID
-to the shared Pod volume.
+injection. The identity chart requires a non-empty `spiffe.nvidia.com/token-audience`
+annotation and the `spiffe.nvidia.com/service` label for SPIRE registration on
+selected Pods. The fetcher writes the DSX JWT-SVID to the shared Pod volume.
 
 ## Flags
 

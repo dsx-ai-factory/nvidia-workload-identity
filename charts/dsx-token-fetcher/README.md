@@ -1,6 +1,6 @@
 # DSX token-fetcher admission Helm chart
 
-Installs the Kubernetes admission policy that injects `dsx-token-fetcher` into
+Installs the Kubernetes admission policies that inject `dsx-token-fetcher` into
 annotated DPU service Pods.
 
 ## Prerequisites
@@ -19,7 +19,7 @@ tokenFetcher:
   spireSocketPath: /var/run/secrets/spire.io/agent.sock
 ```
 
-The policy mutates Pod creation requests with this annotation:
+The injection policy selects Pod creation requests with these annotations:
 
 ```yaml
 metadata:
@@ -28,8 +28,8 @@ metadata:
     spiffe.nvidia.com/token-audience: spiffe://ds9.dsx.nvid.id/openbao
 ```
 
-The audience annotation is required on every selected Pod. It names the relying
-party for the local SPIRE JWT-SVID and is preserved in the exchanged DSX JWT-SVID.
+Set a non-empty audience on every selected Pod. It names the relying party for
+the local SPIRE JWT-SVID and is preserved in the exchanged DSX JWT-SVID.
 
 It adds the token fetcher as a native sidecar, mounts the SPIFFE Workload API
 only into that sidecar, and mounts the exchanged token read-only into every

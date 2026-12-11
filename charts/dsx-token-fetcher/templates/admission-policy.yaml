@@ -4,6 +4,12 @@
 {{- if semverCompare ">=1.36-0" .Capabilities.KubeVersion.Version -}}
 {{- $apiVersion = "admissionregistration.k8s.io/v1" -}}
 {{- end }}
+{{- $requestsFetcher := `has(object.metadata.annotations) &&
+"spiffe.nvidia.com/inject-dsx-token-fetcher" in object.metadata.annotations &&
+object.metadata.annotations["spiffe.nvidia.com/inject-dsx-token-fetcher"] == "true"` -}}
+{{- $hasAudience := `has(object.metadata.annotations) &&
+"spiffe.nvidia.com/token-audience" in object.metadata.annotations &&
+object.metadata.annotations["spiffe.nvidia.com/token-audience"] != ""` -}}
 apiVersion: {{ $apiVersion }}
 kind: MutatingAdmissionPolicy
 metadata:
@@ -27,9 +33,11 @@ spec:
   matchConditions:
     - name: requests-dsx-token-fetcher
       expression: >-
-        has(object.metadata.annotations) &&
-        "spiffe.nvidia.com/inject-dsx-token-fetcher" in object.metadata.annotations &&
-        object.metadata.annotations["spiffe.nvidia.com/inject-dsx-token-fetcher"] == "true"
+        {{- $requestsFetcher | nindent 8 }}
+    # Mutation runs first. Leave invalid inputs for validation so users get field-specific errors.
+    - name: valid-audience
+      expression: >-
+        {{- $hasAudience | nindent 8 }}
     - name: does-not-already-have-token-fetcher
       expression: >-
         !has(object.spec.initContainers) ||
@@ -114,7 +122,6 @@ spec:
                 command: ["/usr/local/bin/dsx-token-fetcher"],
                 args: [
                   {{ printf "--socket=unix://%s" (required "tokenFetcher.spireSocketPath is required" .Values.tokenFetcher.spireSocketPath) | quote }},
-                  {{- /* Each workload names its relying party. A missing annotation fails admission under failurePolicy: Fail. */}}
                   "--audience=" + object.metadata.annotations["spiffe.nvidia.com/token-audience"],
                   {{- with .Values.tokenFetcher.svidHint }}
                   {{ printf "--svid-hint=%s" . | quote }},
@@ -180,3 +187,36 @@ spec:
   policyName: dsx-token-fetcher
   # The Pod annotation is the opt-in boundary, so the binding is cluster-scoped.
   matchResources: {}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: validate-dsx-dpu-token-fetcher
+  labels:
+    {{- include "dsx-token-fetcher.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: requests-dsx-token-fetcher
+      expression: >-
+        {{- $requestsFetcher | nindent 8 }}
+  validations:
+    - expression: >-
+        {{- $hasAudience | nindent 8 }}
+      message: Set spiffe.nvidia.com/token-audience to a non-empty audience.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: validate-dsx-dpu-token-fetcher
+  labels:
+    {{- include "dsx-token-fetcher.labels" . | nindent 4 }}
+spec:
+  policyName: validate-dsx-dpu-token-fetcher
+  validationActions: [Deny]

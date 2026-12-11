@@ -185,9 +185,9 @@ VM IMDS networking follows the primary [OVN](https://github.com/ovn-kubernetes/o
 IPv6-only, and dual-stack guests. See the [guest network requirements](../../cmd/dsx-imds-network-setup/README.md#vm-bindings)
 for supported bindings, addresses, and MAC requirements.
 
-Each Pod selected for token-fetcher injection must set both
-`spiffe.nvidia.com/inject-dsx-token-fetcher: "true"` and its relying-party
-audience in `spiffe.nvidia.com/token-audience`. The
+To inject the token fetcher, set `spiffe.nvidia.com/inject-dsx-token-fetcher: "true"`,
+a non-empty relying-party audience in `spiffe.nvidia.com/token-audience`, and
+the `spiffe.nvidia.com/service` label for SPIRE registration. The
 [examples](../../examples/token-fetcher/README.md) cover ordinary Kubernetes
 Pods and DPUService deployment.
 

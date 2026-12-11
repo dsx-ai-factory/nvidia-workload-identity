@@ -7,6 +7,19 @@
 {{- with .Values.podTokenFetcher.startupProbe -}}
 {{- $healthPort = .httpGet.port -}}
 {{- end -}}
+{{- $requestsFetcher := `has(object.metadata.annotations) &&
+"spiffe.nvidia.com/inject-dsx-token-fetcher" in object.metadata.annotations &&
+object.metadata.annotations["spiffe.nvidia.com/inject-dsx-token-fetcher"] == "true"` -}}
+{{- $hasAudience := `has(object.metadata.annotations) &&
+"spiffe.nvidia.com/token-audience" in object.metadata.annotations &&
+object.metadata.annotations["spiffe.nvidia.com/token-audience"] != ""` -}}
+{{- $hasService := `has(object.metadata.labels) && "spiffe.nvidia.com/service" in object.metadata.labels` -}}
+{{- /* Bound the decimal string before converting it to a CEL int. Leading zeros and a plus sign remain valid. */ -}}
+{{- $validHealthPort := `!has(object.metadata.annotations) ||
+!("spiffe.nvidia.com/token-fetcher-health-port" in object.metadata.annotations) ||
+(object.metadata.annotations["spiffe.nvidia.com/token-fetcher-health-port"].matches("^[+]?0*[0-9]{1,5}$") &&
+ int(object.metadata.annotations["spiffe.nvidia.com/token-fetcher-health-port"]) >= 1 &&
+ int(object.metadata.annotations["spiffe.nvidia.com/token-fetcher-health-port"]) <= 65535)` -}}
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicy
 metadata:
@@ -30,27 +43,27 @@ spec:
   matchConditions:
     - name: requests-dsx-token-fetcher
       expression: >-
-        has(object.metadata.annotations) &&
-        "spiffe.nvidia.com/inject-dsx-token-fetcher" in object.metadata.annotations &&
-        object.metadata.annotations["spiffe.nvidia.com/inject-dsx-token-fetcher"] == "true"
+        {{- $requestsFetcher | nindent 8 }}
+    # Mutation runs first. Leave invalid inputs for validation so users get field-specific errors.
+    - name: valid-audience
+      expression: >-
+        {{- $hasAudience | nindent 8 }}
+    - name: valid-service-label
+      expression: >-
+        {{- $hasService | nindent 8 }}
+    - name: valid-health-port
+      expression: >-
+        {{- $validHealthPort | nindent 8 }}
     - name: does-not-already-have-token-fetcher
       expression: >-
         !has(object.spec.initContainers) ||
         !object.spec.initContainers.exists(container, container.name == "dsx-token-fetcher")
   variables:
-    - name: requestedHealthPort
+    - name: healthPort
       expression: >-
         "spiffe.nvidia.com/token-fetcher-health-port" in object.metadata.annotations
           ? int(object.metadata.annotations["spiffe.nvidia.com/token-fetcher-health-port"])
           : {{ $healthPort }}
-    # The invalid-port branch raises a CEL conversion error so failurePolicy
-    # rejects the Pod even when the startup probe is disabled.
-    - name: healthPort
-      expression: >-
-        variables.requestedHealthPort >= 1 && variables.requestedHealthPort <= 65535
-          ? variables.requestedHealthPort
-          : int("token-fetcher health port must be between 1 and 65535, got " +
-                string(variables.requestedHealthPort))
     # The Kata proxy must start before the fetcher can obtain a token.
     - name: guestProxyIndex
       expression: >-
@@ -140,7 +153,6 @@ spec:
               command: ["/usr/local/bin/dsx-token-fetcher"],
               args: [
                 "--socket=unix:///var/run/secrets/spire.io/spire-agent.sock",
-                {{- /* Each workload names its relying party. A missing annotation fails admission under failurePolicy: Fail. */}}
                 "--audience=" + object.metadata.annotations["spiffe.nvidia.com/token-audience"],
                 {{- with .Values.podTokenFetcher.svidHint }}
                 {{ printf "--svid-hint=%s" . | quote }},
@@ -203,4 +215,43 @@ spec:
   policyName: inject-dsx-token-fetcher
   # The Pod annotation is the explicit opt-in boundary.
   matchResources: {}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: validate-dsx-token-fetcher
+  labels:
+    {{- include "dsx-identity.labels" (dict "name" "pod-token-fetcher-policy" "root" .) | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: requests-dsx-token-fetcher
+      expression: >-
+        {{- $requestsFetcher | nindent 8 }}
+  validations:
+    - expression: >-
+        {{- $hasAudience | nindent 8 }}
+      message: Set spiffe.nvidia.com/token-audience to a non-empty audience.
+    - expression: >-
+        {{- $hasService | nindent 8 }}
+      message: Set the spiffe.nvidia.com/service label for SPIRE registration.
+    - expression: >-
+        {{- $validHealthPort | nindent 8 }}
+      message: Set spiffe.nvidia.com/token-fetcher-health-port to an integer from 1 through 65535.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: validate-dsx-token-fetcher
+  labels:
+    {{- include "dsx-identity.labels" (dict "name" "pod-token-fetcher-policy" "root" .) | nindent 4 }}
+spec:
+  policyName: validate-dsx-token-fetcher
+  validationActions: [Deny]
 {{- end }}
