@@ -125,7 +125,17 @@ endpoint.
 identity API. The [`dsx_imds` NodeAttestor
 agent](../cmd/dsx-imds-node-attestor-agent/README.md) and [`dsx_imds`
 NodeAttestor server](../cmd/dsx-imds-node-attestor-server/README.md) bootstrap
-the host SPIRE agent. The [NVIDIA Workload Identity Keys Proxy CSI
+bare-metal host and VM SPIRE agents. By default, these nodes can attest with or
+without an assigned role. Node attestation preserves the resource type in
+`/spire/agent/dsx_imds/tenant/<tenant>/<type>/<id>`. Workload registrations
+must use the matching agent ID as their parent.
+
+Any process in a VM that can reach DSX IMDS can request the VM's node
+attestation credential. The credential establishes only the VM's identity.
+Trust workload identities registered under a tenant-controlled VM's agent ID
+only to the extent you trust the tenant.
+
+The [NVIDIA Workload Identity Keys Proxy CSI
 Driver](../cmd/dsx-identity-keys-proxy-csi/README.md) carries VM exchange
 requests, and [DSX IMDS Network Setup](../cmd/dsx-imds-network-setup/README.md)
 routes the VM's metadata traffic to `169.254.169.254` over IPv4 and

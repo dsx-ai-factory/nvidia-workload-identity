@@ -1,8 +1,14 @@
 # DSX IMDS NodeAttestor Server Plugin
 
 `dsx-imds-node-attestor-server` is the server half of [SPIRE](https://spiffe.io/docs/latest/spire-about/)'s custom
-`dsx_imds` NodeAttestor. It verifies the host DSX JWT-SVID received from the agent
-plugin and returns the DSX subject as a reattestable SPIRE agent ID.
+`dsx_imds` NodeAttestor. It verifies the bare-metal host or VM DSX JWT-SVID
+received from the agent plugin and returns a reattestable SPIRE agent ID.
+By default, `/bm/<id>` and `/vm/<id>` subjects can attest a node, optionally
+with a single `/role/<role>` suffix.
+
+For example, `spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7` produces
+`spiffe://<trust-domain>/spire/agent/dsx_imds/tenant/tenant-2/vm/vm-7`.
+The SPIRE registration must use that agent ID as its parent.
 
 ```mermaid
 sequenceDiagram
@@ -40,10 +46,18 @@ plugin_data {
   jwks_url = "https://identity-keys.shard.example.com/.well-known/jwks.json"
   issuer = "https://ds9.dsx.nvid.id"
   audience = "spiffe://k2.sjc-1.nvidia.com/spire/server"
+  # Optional CEL expression, shown with its default.
+  subject_match = "subject_path.matches('^/(bm|vm)/[^/]+(/role/[^/]+)?$')"
 }
 ```
 
-All three fields are required. SPIRE supplies the trust domain through its core
+`jwks_url`, `issuer`, and `audience` are required. SPIRE supplies the trust domain through its core
 configuration. `issuer` sets the expected `iss` claim because `jwks_url` does
 not. The standard OIDC remote key set caches and refreshes keys.
+
+`subject_match` receives the validated SPIFFE path as the string `subject_path`.
+Only a `true` result permits attestation. A custom expression replaces the
+default. Each matching subject can attest as the agent for its first resource,
+so match only credentials intended to identify the whole node.
+
 `Dockerfile.spire` embeds the plugin in the DSX SPIRE server image.

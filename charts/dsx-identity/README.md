@@ -408,6 +408,8 @@ credential.
 
 ### Install
 
+See [Build artifacts](../../docs/build-artifacts.md) for source builds.
+
 ```bash
 helm upgrade --install dsx-identity <oci-chart-reference> \
   --version <release-version> \
