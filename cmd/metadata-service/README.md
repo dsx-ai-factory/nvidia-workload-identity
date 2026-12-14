@@ -109,9 +109,10 @@ Accept: application/json
 ```
 
 Requests require `Metadata: true`, reject proxy forwarding headers, and may
-repeat `aud`. `Accept` supports `application/json` and `text/plain`. An absent
-header defaults to JSON. Plain text returns only the DSX JWT-SVID. JSON returns
-`token`, `expires_in`, and `spiffe_id`. Successful identity responses use
+repeat `aud`. `Accept` supports `application/json`, `text/plain`, wildcards,
+and lists. An absent header or `*/*` defaults to JSON. Plain text returns only
+the DSX JWT-SVID. JSON returns `token`, `expires_in`, and `spiffe_id`.
+Successful identity responses use
 `Cache-Control: no-store`. Response connections use IPv4 TTL 1 or IPv6 hop
 limit 1. Dependency failures return sanitized HTTP errors. `GET /health`
 reports process health.

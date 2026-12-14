@@ -23,8 +23,8 @@ fi
 
 registry_image() {
     case "$(docker info --format '{{.Architecture}}')" in
-        amd64|x86_64) printf '%s\n' 'ghcr.io/project-zot/zot-linux-amd64:v2.1.10' ;;
-        arm64|aarch64) printf '%s\n' 'ghcr.io/project-zot/zot-linux-arm64:v2.1.10' ;;
+        amd64|x86_64) printf '%s\n' 'ghcr.io/project-zot/zot-linux-amd64:v2.1.24' ;;
+        arm64|aarch64) printf '%s\n' 'ghcr.io/project-zot/zot-linux-arm64:v2.1.24' ;;
         *)
             log_error "Unsupported Docker architecture: $(docker info --format '{{.Architecture}}')"
             return 1

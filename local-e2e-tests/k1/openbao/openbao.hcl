@@ -9,8 +9,8 @@ listener "tcp" {
   cluster_address = "[::]:8201"
 }
 
-storage "file" {
-  path = "/openbao/data"
+storage "pebbledb" {
+  path = "/openbao/data/pebbledb"
 }
 
 seal "static" {

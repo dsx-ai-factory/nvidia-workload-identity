@@ -1,6 +1,8 @@
 navigation:
   - page: Overview
     path: docs/overview.md
+  - page: Build artifacts
+    path: docs/build-artifacts.md
   - page: Architecture
     path: docs/architecture.md
   - page: Identity contract

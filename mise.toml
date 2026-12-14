@@ -1,13 +1,13 @@
 [tools]
-go = "1.26.11"
-rust = { version = "1.97.1", components = "rustfmt,clippy" }
+go = "1.27.5"
+rust = { version = "1.100.1", components = "rustfmt,clippy" }
 kind = "v0.33.0"
-kubectl = "v1.34.0"
-helm = "v3.21.2"
+kubectl = "v1.36.8"
+helm = "v3.21.4"
 "github:helm-unittest/helm-unittest" = { version = "1.0.3", bin = "untt" }
 skaffold = "v2.21.0"
 jq = "1.8.2"
 yq = "v4.52.5"
 "go:github.com/google/go-licenses/v2" = "2.0.1"
-"cargo:licenses" = "0.6.3"
+"cargo:licenses" = "0.7.1"
 "go:github.com/apache/skywalking-eyes/cmd/license-eye" = "0.9.0"

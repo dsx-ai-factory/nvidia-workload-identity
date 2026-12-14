@@ -1,6 +1,6 @@
 # NVIDIA Workload Identity
 
-NVIDIA Workload Identity provides hardware-backed identities for bare-metal
+NVIDIA Workload Identity provides DPU-backed identities for bare-metal
 hosts, [KubeVirt](https://kubevirt.io/user-guide/) VMs, Kubernetes Pods, and workloads in [Kata Containers](https://katacontainers.io/). Each
 workload receives a unique identity containing its tenant, service, and resource
 identity.
@@ -10,9 +10,10 @@ verifies the credential to authenticate the caller. For example, a secrets
 manager can authenticate a VM's tenant identity before applying its rules for
 access to a requested secret.
 
-Identities build from the operator-owned DPU, which runs in zero trust mode. The
-DPU establishes the identity of its paired bare-metal host. The attested host
-provides identities to KubeVirt VMs and Kubernetes Pods. Pods running in Kata
+Identities build from the operator-owned DPU, which runs in
+[BlueField Zero Trust (Restricted) Mode](https://networking-docs.nvidia.com/doca/archive/3-6-1/bluefield-modes-of-operation#DPU-Mode-in-Zero-Trust).
+The DPU establishes the identity of its paired bare-metal host.
+The attested host provides identities to KubeVirt VMs and Kubernetes Pods. Pods running in Kata
 Containers obtain their identities through a proxy that carries the host's [SPIRE](https://spiffe.io/docs/latest/spire-about/)
 Workload API across the guest VM boundary.
 
@@ -23,9 +24,8 @@ public signing keys through the [DSX Event Bus](https://docs.nvidia.com/dsx-exch
 authenticate workloads across data halls.
 
 Kubernetes and DPUService Pods receive DSX JWT-SVIDs through an injected
-token-fetcher sidecar. KubeVirt VMs request DSX JWT-SVIDs from DSX IMDS. Paired
-bare-metal hosts use DSX JWT-SVIDs from DPU-hosted DSX IMDS to attest their SPIRE
-agents. See the
+token-fetcher sidecar. KubeVirt VMs and paired bare-metal hosts obtain DSX
+JWT-SVIDs through DSX IMDS. See the
 [user guide](../examples/README.md) for requests and verification examples.
 
 See [Architecture](architecture.md) for identity delivery and the
@@ -38,13 +38,15 @@ once per identity shard. The chart README covers prerequisites, configuration,
 and optional [DPF](https://github.com/NVIDIA/doca-platform) integration, including the [DSX IMDS](../charts/dsx-imds/README.md)
 and [DPU token-fetcher admission](../charts/dsx-token-fetcher/README.md) child charts.
 
+See [Build artifacts](build-artifacts.md) for source builds.
+
 ## Components
 
 - [NVIDIA Workload Identity Controller](../cmd/dsx-identity-controller/README.md)
 - [DSX IMDS Network Setup](../cmd/dsx-imds-network-setup/README.md)
 - [`dsx_imds` NodeAttestor agent plugin](../cmd/dsx-imds-node-attestor-agent/README.md)
 - [`dsx_imds` NodeAttestor server plugin](../cmd/dsx-imds-node-attestor-server/README.md)
-- [`dpu_hw` NodeAttestor server plugin](https://github.com/NVIDIA/doca-platform/tree/545320feb894f20577fa0abf6885c6aafc4fb2eb/cmd/dpu-hw-server)
+- [`dpu_hw` NodeAttestor server plugin](https://github.com/NVIDIA/doca-platform/tree/v30.0.0/cmd/dpu-hw-server)
 - [DSX Token Fetcher](../cmd/dsx-token-fetcher/README.md)
 - [NVIDIA Workload Identity Keys Proxy CSI Driver](../cmd/dsx-identity-keys-proxy-csi/README.md)
 - [Generate Signing Keyset](../cmd/generate-signing-keyset/README.md)

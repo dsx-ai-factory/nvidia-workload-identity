@@ -10,7 +10,6 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
-	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -19,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/go-openapi/runtime/server-middleware/negotiate"
 	"github.com/spiffe/go-spiffe/v2/svid/jwtsvid"
 	"github.com/spiffe/go-spiffe/v2/workloadapi"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
@@ -217,18 +217,12 @@ func (c *exchangeClient) Exchange(ctx context.Context, token string) (*oauth2.To
 	return resp, nil
 }
 
-func determineResponseFormat(acceptHeader string) (string, error) {
-	if acceptHeader == "" {
-		return "application/json", nil
+func determineResponseFormat(r *http.Request) (string, error) {
+	mediaType := negotiate.ContentType(r, []string{"application/json", "text/plain"}, "")
+	if mediaType == "" {
+		return "", fmt.Errorf("Accept header does not allow application/json or text/plain")
 	}
-	mediaType, _, err := mime.ParseMediaType(acceptHeader)
-	if err != nil {
-		return "", fmt.Errorf("parse Accept header: %w", err)
-	}
-	if mediaType == "application/json" || mediaType == "text/plain" {
-		return mediaType, nil
-	}
-	return "", fmt.Errorf("Accept header does not allow application/json or text/plain")
+	return mediaType, nil
 }
 
 // isForwardedRequest returns true if the request contains forwarding headers,
@@ -250,7 +244,7 @@ func (s *MetadataServer) handleIdentity(w http.ResponseWriter, r *http.Request) 
 		"remote_addr", r.RemoteAddr,
 		"method", r.Method,
 		"path", r.URL.Path,
-		"accept", r.Header.Get("Accept"))
+		"accept", r.Header.Values("Accept"))
 
 	// Reject forwarded requests - metadata service must only accept direct connections
 	if isForwardedRequest(r.Header) {
@@ -279,7 +273,7 @@ func (s *MetadataServer) handleIdentity(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	responseFormat, err := determineResponseFormat(r.Header.Get("Accept"))
+	responseFormat, err := determineResponseFormat(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotAcceptable)
 		return

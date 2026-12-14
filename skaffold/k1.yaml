@@ -35,7 +35,7 @@ manifests:
     releases:
       - name: eg-crds
         remoteChart: oci://docker.io/envoyproxy/gateway-crds-helm
-        version: v1.5.4
+        version: v1.10.1
         namespace: envoy-gateway-system
         createNamespace: true
         setValues:
@@ -84,9 +84,12 @@ deploy:
     releases:
       - name: eg
         remoteChart: oci://docker.io/envoyproxy/gateway-helm
-        version: v1.5.4
+        version: v1.10.1
         namespace: envoy-gateway-system
         createNamespace: true
+        setValues:
+          # The separate CRD chart also owns the templated upgrade policies.
+          crds.enabled: false
 ---
 apiVersion: skaffold/v4beta14
 kind: Config
@@ -154,7 +157,7 @@ deploy:
   helm:
     releases:
       - name: nats
-        chartPath: ../charts/nats-2.14.2.tgz
+        chartPath: ../charts/nats-2.15.3.tgz
         namespace: dsx-identity
         createNamespace: true
         # Rendering must not rebuild the prepared archive from remote repositories.
@@ -271,7 +274,7 @@ deploy:
       - name: dsx-imds-host-agent
         remoteChart: spire
         repo: https://spiffe.github.io/helm-charts-hardened/
-        version: 0.31.0
+        version: 0.31.1
         namespace: dsx-identity
         valuesFiles:
           - ../local-e2e-tests/dsx-imds-host-agent-values.yaml
@@ -317,7 +320,7 @@ deploy:
       - name: openbao
         remoteChart: openbao
         repo: https://openbao.github.io/openbao-helm
-        version: 0.27.1
+        version: 0.30.8
         namespace: openbao
         createNamespace: true
         # Skaffold otherwise waits on the chart test hook, which Helm install does not run.
