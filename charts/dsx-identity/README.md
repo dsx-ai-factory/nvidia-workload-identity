@@ -234,10 +234,21 @@ and `sandbox_cgroup_only = true`. The default `nodeSelector` targets
 `imagePullSecrets` applies to chart-owned and admission-injected DSX images.
 Each matched consumer namespace must contain Secrets with the same names.
 
-Native Kubernetes admission policies inject identity sidecars and prevent
-application containers from mounting the Workload API or NVIDIA Workload
-Identity Keys Proxy sockets. Whenever `spire.enabled` is true, validation
-enforces operator Pod service and role label formats.
+Native Kubernetes admission policies add sidecars and mounts to selected Pods.
+
+- The Pod token policy adds `dsx-token-fetcher` with `spiffe-csi` at
+  `/var/run/secrets/spire.io`. The sidecar writes the token to the `dsx-token`
+  volume at `/run/secrets/nvidia.com/dsx`. Application containers mount that
+  volume read-only.
+- The VM policy adds `dsx-imds-network-setup` and `metadata-service` to the
+  virt-launcher Pod. `dsx-imds-network-setup` mounts `dsx-imds-pod-networks` at
+  `/var/run/dsx-imds`. `metadata-service` mounts `spiffe-csi` at
+  `/var/run/secrets/spire.io` and `identity-keys-csi` at `/run/dsx`.
+- The Kata policy adds `dsx-kata-guest-proxy` with an in-memory `spiffe-csi`
+  volume at `/var/run/secrets/spire.io` for the guest Workload API socket.
+
+Whenever `spire.enabled` is true, validation enforces operator Pod service and
+role label formats.
 
 ## Deploy
 

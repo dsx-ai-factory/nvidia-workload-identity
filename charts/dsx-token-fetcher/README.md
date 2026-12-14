@@ -31,9 +31,9 @@ metadata:
 The audience annotation is required on every selected Pod. It names the relying
 party for the local SPIRE JWT-SVID and is preserved in the exchanged DSX JWT-SVID.
 
-It adds the token fetcher as a native sidecar, mounts the SPIFFE Workload API
-only into that sidecar, and mounts the exchanged token read-only into every
-application container at `/run/secrets/nvidia.com/dsx/token`.
+The policy adds a native token-fetcher sidecar with a SPIFFE Workload API
+mount. It mounts the exchanged token read-only into every application
+container at `/run/secrets/nvidia.com/dsx/token`.
 
 The parent [`dsx-identity`](../dsx-identity/README.md) chart publishes this
 payload through a standalone [DPF](https://github.com/NVIDIA/doca-platform) `DPUService`. Do not add it to a
