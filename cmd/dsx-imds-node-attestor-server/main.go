@@ -27,9 +27,10 @@ import (
 const jwksRequestTimeout = 10 * time.Second
 
 type Config struct {
-	JWKSURL  string `hcl:"jwks_url"`
-	Issuer   string `hcl:"issuer"`
-	Audience string `hcl:"audience"`
+	JWKSURL      string  `hcl:"jwks_url"`
+	Issuer       string  `hcl:"issuer"`
+	Audience     string  `hcl:"audience"`
+	SubjectMatch *string `hcl:"subject_match"`
 }
 
 type Plugin struct {
@@ -56,7 +57,7 @@ func (p *Plugin) Configure(_ context.Context, req *configv1.ConfigureRequest) (*
 	}
 	// The verifier and its JWKS cache outlive this Configure RPC.
 	verifier, err := dsximds.NewVerifier(
-		context.Background(), config.Issuer, config.Audience, trustDomain, config.JWKSURL, jwksRequestTimeout,
+		context.Background(), config.Issuer, config.Audience, trustDomain, config.JWKSURL, jwksRequestTimeout, config.SubjectMatch,
 	)
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid configuration: %v", err)

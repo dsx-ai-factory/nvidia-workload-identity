@@ -1,7 +1,8 @@
 # Architecture
 
-Hardware-backed workload identity starts at the operator-owned DPU, which runs
-in zero trust mode. The DPU anchors attestation for its paired bare-metal host.
+DPU-backed workload identity starts at the operator-owned DPU, which runs in
+[BlueField Zero Trust (Restricted) Mode](https://networking-docs.nvidia.com/doca/archive/3-6-1/bluefield-modes-of-operation#DPU-Mode-in-Zero-Trust). The DPU establishes the identity of its
+paired bare-metal host.
 The attested host provides identities to its Pods and VMs. The `dpu_hw`
 NodeAttestor identifies each DPU by its serial number. The bundled `dpu_hw`
 server accepts the serial as plaintext attestation data.

@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"math"
 	"mime"
 	"net"
 	"net/http"
@@ -112,6 +113,14 @@ func (s *identityKeysServer) resignJWT(originalClaims map[string]any, newSubject
 	for _, name := range []string{"aud", "exp", "iat", "jti", "nbf"} {
 		if value, ok := originalClaims[name]; ok {
 			newClaims[name] = value
+		}
+	}
+	// go-spiffe decodes numbers as float64. Emit whole-second timestamps
+	// as integers so integer parsers can read them without an exponent.
+	for _, name := range []string{"exp", "iat", "nbf"} {
+		seconds, ok := newClaims[name].(float64)
+		if ok && seconds >= -(1<<63) && seconds < 1<<63 && math.Trunc(seconds) == seconds {
+			newClaims[name] = int64(seconds)
 		}
 	}
 	newClaims["sub"] = newSubject.String()

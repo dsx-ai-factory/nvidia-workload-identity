@@ -44,58 +44,103 @@ func TestAttest(t *testing.T) {
 	if err := plugin.Attest(&fakeAttestStream{ctx: context.Background()}); status.Code(err) != codes.FailedPrecondition {
 		t.Fatalf("unconfigured error = %v", err)
 	}
-	if _, err := plugin.Configure(context.Background(), &configv1.ConfigureRequest{
+	config := &configv1.ConfigureRequest{
 		HclConfiguration:  "jwks_url = \"" + jwksServer.URL + "\"\nissuer = \"" + testIssuer + "\"\naudience = \"spire-server\"",
 		CoreConfiguration: &configv1.CoreConfiguration{TrustDomain: "k2.internal"},
-	}); err != nil {
+	}
+	if _, err := plugin.Configure(context.Background(), config); err != nil {
 		t.Fatal(err)
 	}
 	if err := plugin.Attest(&fakeAttestStream{ctx: context.Background(), request: &serverv1.AttestRequest{}}); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("missing payload error = %v", err)
 	}
-	token := signAttestationToken(t, key)
-	stream := &fakeAttestStream{
-		ctx: context.Background(),
-		request: &serverv1.AttestRequest{Request: &serverv1.AttestRequest_Payload{
-			Payload: []byte(token),
-		}},
+	const host = "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7"
+	const cluster = "spiffe://operator-1.ds9.dsx.nvid.id/cluster/cluster-7"
+	check := func(subject, wantAgentID string, wantCode codes.Code) {
+		t.Helper()
+		stream := &fakeAttestStream{
+			ctx: context.Background(),
+			request: &serverv1.AttestRequest{Request: &serverv1.AttestRequest_Payload{
+				Payload: []byte(signAttestationToken(t, key, subject)),
+			}},
+		}
+		if err := plugin.Attest(stream); status.Code(err) != wantCode {
+			t.Fatalf("attest %s: error = %v, want %v", subject, err, wantCode)
+		}
+		if wantCode != codes.OK {
+			return
+		}
+		attributes := stream.sent.GetAgentAttributes()
+		if attributes == nil || attributes.SpiffeId != wantAgentID || !attributes.CanReattest {
+			t.Fatalf("agent attributes = %#v", attributes)
+		}
 	}
-	if err := plugin.Attest(stream); err != nil {
+	check(host, "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7", codes.OK)
+	defaultHCL := config.HclConfiguration
+	config.HclConfiguration = defaultHCL + "\n" + `subject_match = "subject_path.matches('^/cluster/[^/]+/zone/[^/]+/role/trainer$')"`
+	if _, err := plugin.Configure(context.Background(), config); err != nil {
 		t.Fatal(err)
 	}
-	if stream.sent == nil {
-		t.Fatal("plugin sent no response")
+	check(cluster+"/zone/zone-1/role/trainer", "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/cluster/cluster-7", codes.OK)
+	check(cluster+"/zone/zone-1/role/worker", "", codes.Unauthenticated)
+	check(cluster+"/role/trainer/zone/zone-1", "", codes.Unauthenticated)
+	check(cluster+"/zone/zone-1", "", codes.Unauthenticated)
+	check(host, "", codes.Unauthenticated)
+
+	config.HclConfiguration = defaultHCL + "\n" + `subject_match = "int(subject_path) > 0"`
+	if _, err := plugin.Configure(context.Background(), config); err != nil {
+		t.Fatal(err)
 	}
-	attributes := stream.sent.GetAgentAttributes()
-	if attributes == nil || attributes.SpiffeId != "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7" || !attributes.CanReattest {
-		t.Fatalf("agent attributes = %#v", attributes)
-	}
+	check(host, "", codes.Unauthenticated)
 }
 
-func TestConfigureRejectsMissingAudience(t *testing.T) {
+func TestConfigure(t *testing.T) {
 	t.Parallel()
+	const (
+		jwks     = "jwks_url = \"http://127.0.0.1/jwks\"\n"
+		issuer   = "issuer = \"" + testIssuer + "\"\n"
+		audience = "audience = \"spire-server\"\n"
+		base     = jwks + issuer + audience
+		match    = `subject_match = "subject_path.startsWith('/vm/')"`
+	)
+	core := &configv1.CoreConfiguration{TrustDomain: "k2.internal"}
 	plugin := new(Plugin)
-	_, err := plugin.Configure(context.Background(), &configv1.ConfigureRequest{
-		HclConfiguration:  `jwks_url = "http://127.0.0.1/jwks"` + "\n" + `issuer = "` + testIssuer + `"`,
-		CoreConfiguration: &configv1.CoreConfiguration{TrustDomain: "k2.internal"},
-	})
-	if status.Code(err) != codes.InvalidArgument {
-		t.Fatalf("error = %v, want InvalidArgument", err)
+	for _, hcl := range []string{base, base + match} {
+		if _, err := plugin.Configure(t.Context(), &configv1.ConfigureRequest{HclConfiguration: hcl, CoreConfiguration: core}); err != nil {
+			t.Fatalf("configure valid HCL: %v", err)
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		hcl  string
+		core *configv1.CoreConfiguration
+	}{
+		{"malformed HCL", base + `subject_match = "unterminated`, core},
+		{"invalid JWKS field type", issuer + audience + `jwks_url = ["invalid"]`, core},
+		{"missing issuer", jwks + audience, core},
+		{"invalid issuer", jwks + audience + `issuer = "not-an-issuer"`, core},
+		{"missing audience", jwks + issuer, core},
+		{"missing core configuration", base, nil},
+		{"invalid trust domain", base, &configv1.CoreConfiguration{TrustDomain: "bad domain"}},
+		{"empty subject match", base + `subject_match = ""`, core},
+		{"invalid CEL syntax", base + `subject_match = "subject_path =="`, core},
+		{"non-boolean match", base + `subject_match = "subject_path"`, core},
+		{"unknown CEL variable", base + `subject_match = "unknown == 1"`, core},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			active := plugin.verifier.Load()
+			_, err := plugin.Configure(t.Context(), &configv1.ConfigureRequest{HclConfiguration: tc.hcl, CoreConfiguration: tc.core})
+			if status.Code(err) != codes.InvalidArgument {
+				t.Fatalf("error = %v, want InvalidArgument", err)
+			}
+			if plugin.verifier.Load() != active {
+				t.Fatal("rejected configuration replaced the active verifier")
+			}
+		})
 	}
 }
 
-func TestConfigureRejectsMissingCoreTrustDomain(t *testing.T) {
-	t.Parallel()
-	plugin := new(Plugin)
-	_, err := plugin.Configure(context.Background(), &configv1.ConfigureRequest{
-		HclConfiguration: `jwks_url = "http://127.0.0.1/jwks"` + "\n" + `issuer = "` + testIssuer + `"` + "\n" + `audience = "spire-server"`,
-	})
-	if status.Code(err) != codes.InvalidArgument {
-		t.Fatalf("error = %v, want InvalidArgument", err)
-	}
-}
-
-func signAttestationToken(t *testing.T, key *ecdsa.PrivateKey) string {
+func signAttestationToken(t *testing.T, key *ecdsa.PrivateKey, subject string) string {
 	t.Helper()
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key},
 		(&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "test-key"))
@@ -104,7 +149,7 @@ func signAttestationToken(t *testing.T, key *ecdsa.PrivateKey) string {
 	}
 	token, err := jwt.Signed(signer).Claims(jwt.Claims{
 		Issuer:   testIssuer,
-		Subject:  "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7",
+		Subject:  subject,
 		Audience: jwt.Audience{"spire-server"},
 		Expiry:   jwt.NewNumericDate(time.Now().Add(time.Minute)),
 	}).Serialize()

@@ -275,7 +275,7 @@ does not consume that subject itself.
 
 Set the remaining DPF SPIFFE fields, provide the trust bundle, and configure
 Kubernetes API authentication as described in the
-[DPF SPIFFE guide](https://github.com/NVIDIA/doca-platform/blob/545320feb894f20577fa0abf6885c6aafc4fb2eb/docs/public/advanced-configuration/spiffe-identity.md).
+[DPF SPIFFE guide](https://github.com/NVIDIA/doca-platform/blob/v30.0.0/docs/public/advanced-configuration/spiffe-identity.md).
 
 ### Secrets
 
@@ -407,6 +407,8 @@ for Identity Keys to obtain a token with the replacement, then revoke the old
 credential.
 
 ### Install
+
+See [Build artifacts](../../docs/build-artifacts.md) for source builds.
 
 ```bash
 helm upgrade --install dsx-identity <oci-chart-reference> \

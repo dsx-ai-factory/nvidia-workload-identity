@@ -193,6 +193,9 @@ type sourceTestCache struct {
 	events    *watch.RaceFreeFakeWatcher
 }
 
+// The fixture lists existing objects and uses a fake watcher for later events.
+func (c *sourceTestCache) IsWatchListSemanticsUnSupported() bool { return true }
+
 func (c *sourceTestCache) GetInformer(ctx context.Context, object client.Object, _ ...cache.InformerGetOption) (cache.Informer, error) {
 	gvk, err := apiutil.GVKForObject(object, c.client.Scheme())
 	if err != nil {
@@ -212,7 +215,7 @@ func (c *sourceTestCache) GetInformer(ctx context.Context, object client.Object,
 	if gvk == BareMetalInstanceGVK {
 		c.events = events
 	}
-	informer := toolscache.NewSharedIndexInformer(&toolscache.ListWatch{
+	listerWatcher := toolscache.ToListWatcherWithWatchListSemantics(&toolscache.ListWatch{
 		ListFunc: func(metav1.ListOptions) (runtime.Object, error) {
 			if gvk.Kind == "ClusterStaticEntry" {
 				list := &spirev1alpha1.ClusterStaticEntryList{}
@@ -223,7 +226,8 @@ func (c *sourceTestCache) GetInformer(ctx context.Context, object client.Object,
 			return list, c.client.List(c.ctx, list)
 		},
 		WatchFunc: func(metav1.ListOptions) (watch.Interface, error) { return events, nil },
-	}, object, 0, nil)
+	}, c)
+	informer := toolscache.NewSharedIndexInformer(listerWatcher, object, 0, nil)
 	c.informers[gvk] = informer
 	c.mu.Unlock()
 	go informer.Run(c.ctx.Done())

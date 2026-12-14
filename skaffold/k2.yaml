@@ -86,6 +86,10 @@ deploy:
   statusCheckDeadlineSeconds: 180
   tolerateFailuresUntilDeadline: true
   kubectl:
+    flags:
+      apply:
+        # The CRD exceeds the client-side apply annotation limit.
+        - --server-side
     hooks:
       after:
         - host:
@@ -277,7 +281,7 @@ deploy:
         wait: true
         remoteChart: spire
         repo: https://spiffe.github.io/helm-charts-hardened/
-        version: 0.31.0
+        version: 0.31.1
         namespace: dsx-identity
         valuesFiles:
           - ../local-e2e-tests/dsx-imds-host-agent-values.yaml
@@ -306,7 +310,7 @@ deploy:
       - name: dpu-spiffe-csi
         remoteChart: spire
         repo: https://spiffe.github.io/helm-charts-hardened/
-        version: 0.31.0
+        version: 0.31.1
         namespace: dsx-identity
         valuesFiles:
           - ../local-e2e-tests/k2/spiffe-csi-values.yaml

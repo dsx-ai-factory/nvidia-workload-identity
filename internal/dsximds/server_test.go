@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -31,7 +32,7 @@ func TestAgentServerIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifier, err := NewVerifier(context.Background(), testIssuer, "spire-server",
-		spiffeid.RequireTrustDomainFromString("k2.internal"), jwksServer(t, key).URL, time.Second)
+		spiffeid.RequireTrustDomainFromString("k2.internal"), jwksServer(t, key).URL, time.Second, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,35 +74,43 @@ func TestVerifyHostAttestation(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifier, err := NewVerifier(context.Background(), testIssuer, "spire-server",
-		spiffeid.RequireTrustDomainFromString("k2.internal"), jwksServer(t, key).URL, time.Second)
+		spiffeid.RequireTrustDomainFromString("k2.internal"), jwksServer(t, key).URL, time.Second, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	tests := []struct {
-		name     string
-		issuer   string
-		subject  string
-		audience jwt.Audience
-		expiry   time.Time
-		want     string
-		wantErr  bool
+		name        string
+		issuer      string
+		subject     string
+		audience    jwt.Audience
+		expiresIn   time.Duration
+		want        string
+		wantErr     bool
+		wantErrText string
 	}{
 		{
-			name:     "base host",
-			issuer:   testIssuer,
-			subject:  "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7",
-			audience: jwt.Audience{"spire-server"},
-			expiry:   time.Now().Add(time.Minute),
-			want:     "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7",
+			name:      "base host",
+			issuer:    testIssuer,
+			subject:   "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7",
+			audience:  jwt.Audience{"spire-server"},
+			expiresIn: time.Minute,
+			want:      "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7",
 		},
-		{name: "wrong issuer", issuer: "spiffe://wrong.example", subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "wrong audience", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"wrong"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "extra audience", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server", "extra"}, expiry: time.Now().Add(time.Minute), want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7"},
-		{name: "expired", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(-time.Minute), wantErr: true},
-		{name: "generic resource", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/cluster/cluster-1", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "VM", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
-		{name: "host process", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7/process/agent", audience: jwt.Audience{"spire-server"}, expiry: time.Now().Add(time.Minute), wantErr: true},
+		{name: "wrong issuer", issuer: "spiffe://wrong.example", subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true},
+		{name: "wrong audience", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"wrong"}, expiresIn: time.Minute, wantErr: true},
+		{name: "extra audience", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server", "extra"}, expiresIn: time.Minute, want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7"},
+		{name: "expired", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7", audience: jwt.Audience{"spire-server"}, expiresIn: -time.Minute, wantErr: true},
+		{name: "generic resource", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/cluster/cluster-1", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true},
+		{name: "base VM", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/tenant-2/vm/vm-7"},
+		{name: "VM wrong issuer", issuer: "https://wrong.example", subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true},
+		{name: "VM wrong audience", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"wrong"}, expiresIn: time.Minute, wantErr: true},
+		{name: "VM expired", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7", audience: jwt.Audience{"spire-server"}, expiresIn: -time.Minute, wantErr: true},
+		{name: "VM process", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/process/agent", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: `"/vm/vm-7/process/agent" rejected by subject_match`},
+		{name: "VM role", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/role/trainer", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/tenant-2/vm/vm-7"},
+		{name: "host role", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7/role/trainer", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, want: "spiffe://k2.internal/spire/agent/dsx_imds/tenant/operator-1/bm/host-7"},
+		{name: "host process", issuer: testIssuer, subject: "spiffe://operator-1.ds9.dsx.nvid.id/bm/host-7/process/agent", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: `"/bm/host-7/process/agent" rejected by subject_match`},
+		{name: "VM role and process", issuer: testIssuer, subject: "spiffe://tenant-2.ds9.dsx.nvid.id/vm/vm-7/role/trainer/process/agent", audience: jwt.Audience{"spire-server"}, expiresIn: time.Minute, wantErr: true, wantErrText: `"/vm/vm-7/role/trainer/process/agent" rejected by subject_match`},
 	}
 
 	for _, test := range tests {
@@ -112,11 +121,14 @@ func TestVerifyHostAttestation(t *testing.T) {
 				Issuer:   test.issuer,
 				Subject:  test.subject,
 				Audience: test.audience,
-				Expiry:   jwt.NewNumericDate(test.expiry),
+				Expiry:   jwt.NewNumericDate(time.Now().Add(test.expiresIn)),
 			})
 			got, err := verifier.Verify(context.Background(), token)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("error = %v, wantErr %v", err, test.wantErr)
+			}
+			if test.wantErrText != "" && (err == nil || !strings.Contains(err.Error(), test.wantErrText)) {
+				t.Fatalf("error = %v, want error containing %q", err, test.wantErrText)
 			}
 			if !test.wantErr && got.String() != test.want {
 				t.Fatalf("agent ID = %q, want %q", got, test.want)
@@ -138,7 +150,7 @@ func TestRemoteVerifierRejectsWrongSignature(t *testing.T) {
 	}
 	server := jwksServer(t, wrongKey)
 	verifier, err := NewVerifier(context.Background(), testIssuer, "spire-server",
-		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, time.Second)
+		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, time.Second, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +176,7 @@ func TestRemoteVerifierVerifiesTLSCertificate(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	verifier, err := NewVerifier(context.Background(), testIssuer, "spire-server",
-		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, time.Second)
+		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, time.Second, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +254,7 @@ func TestRemoteVerifierTimeoutRecovers(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	verifier, err := NewVerifier(context.Background(), testIssuer, "spire-server",
-		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, 50*time.Millisecond)
+		spiffeid.RequireTrustDomainFromString("k2.internal"), server.URL, 50*time.Millisecond, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

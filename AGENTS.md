@@ -21,9 +21,9 @@ GitHub owns RC-to-stable tagging and release notes.
 ## Prose, comments, and documentation
 
 - Use NVIDIA Workload Identity as the project name in prose.
-- Describe hardware-backed workload identity rooted in the operator-owned DPU,
-  which runs in zero trust mode. Call exchanged tokens DSX JWT-SVIDs and local
-  SPIRE tokens SPIRE JWT-SVIDs.
+- Describe DPU-backed workload identity rooted in the operator-owned DPU,
+  which runs in [BlueField Zero Trust (Restricted) Mode](https://networking-docs.nvidia.com/doca/archive/3-6-1/bluefield-modes-of-operation#DPU-Mode-in-Zero-Trust). Call exchanged tokens
+  DSX JWT-SVIDs and local SPIRE tokens SPIRE JWT-SVIDs.
 - Write compact, factual sentences with plain words and active verbs. Match the
   surrounding comments and documentation. Remove words that add no information.
 - State supported behavior directly. Avoid AI-speak, marketing language, vague

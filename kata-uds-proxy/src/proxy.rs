@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use std::io::{Read, Write};
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -43,15 +43,13 @@ pub fn run_proxy(listen_cid: u32, listen_port: u32, uds_path: &Path) -> Result<(
     );
 
     loop {
-        let client_fd = match accept(listener.as_raw_fd()) {
+        let client = match accept(&listener) {
             Ok(fd) => fd,
             Err(err) => {
                 eprintln!("accept vsock: {err}");
                 continue;
             }
         };
-        let client = unsafe { OwnedFd::from_raw_fd(client_fd) };
-
         let guest_cid = match getpeername::<VsockAddr>(client.as_raw_fd()) {
             Ok(peer) => peer.cid(),
             Err(err) => {

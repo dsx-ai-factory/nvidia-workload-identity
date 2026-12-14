@@ -1,10 +1,12 @@
 # NVIDIA Workload Identity
 
-NVIDIA Workload Identity provides hardware-backed identities for bare-metal
+NVIDIA Workload Identity provides DPU-backed identities for bare-metal
 hosts, [KubeVirt](https://kubevirt.io/user-guide/) VMs, Kubernetes Pods, and workloads in [Kata Containers](https://katacontainers.io/). Each
 workload receives a unique identity that relying parties use to authenticate it.
 
-Identities build from the DPU running in zero trust mode to its paired bare-metal host, then from the host to its VMs and Pods, including Pods running in
+Identities build from the DPU running in
+[BlueField Zero Trust (Restricted) Mode](https://networking-docs.nvidia.com/doca/archive/3-6-1/bluefield-modes-of-operation#DPU-Mode-in-Zero-Trust)
+to its paired bare-metal host, then from the host to its VMs and Pods, including Pods running in
 Kata Containers.
 
 DSX data halls run separate [SPIRE](https://spiffe.io/docs/latest/spire-about/) deployments. SPIRE attests nodes and workloads
@@ -15,7 +17,8 @@ across data halls.
 
 ## Documentation
 
-- [Overview](docs/overview.md) describes hardware-backed identity, SVID delivery, and deployment.
+- [Overview](docs/overview.md) describes DPU-backed identity, SVID delivery, and deployment.
+- [Build artifacts](docs/build-artifacts.md) covers building container images and packaging Helm charts from source.
 - [Architecture](docs/architecture.md) describes the identity hierarchy and identity delivery.
 - [Identity contract](docs/identity-contract.md) defines DSX JWT-SVID subjects and the host and VM flows.
 - [Observability](docs/observability.md) covers logs, metrics, and traces.
