@@ -132,6 +132,7 @@ observability:
 
 identityKeys:
   enabled: true
+  runtimeClassName: ""
   image:
     repository: nvcr.io/0837451325059433/components-dev/dsx-identity-keys
     tag: ""

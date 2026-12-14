@@ -90,6 +90,13 @@ identityKeys:
       issuerURL: https://auth.example.com
 ```
 
+Set `identityKeys.runtimeClassName` to select a RuntimeClass for the Identity Keys
+Deployment. An empty value omits `runtimeClassName` and uses the node default.
+For Kata nodes, set it to `kata-qemu-runtime-rs` and enable `kataSupport.enabled`.
+Each container needs an explicit memory limit because Kata sizes the sandbox VM
+from the Pod resources. The chart supplies memory limits for Identity Keys and
+the injected guest proxy.
+
 The controller-manager's `OPERATOR_TENANT` must equal `global.operatorTenant`.
 Changing both values updates the SPIRE Pod template and rolls the StatefulSet
 without a restart hook.
