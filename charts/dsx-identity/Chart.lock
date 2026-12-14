@@ -1,6 +1,6 @@
 dependencies:
 - name: spire
   repository: https://spiffe.github.io/helm-charts-hardened/
-  version: 0.31.0
-digest: sha256:7246ac27e966168a1755b85f145bdef75a596da873ec05f8ee343a7fe2546e55
-generated: "2026-11-19T23:10:31.633865276Z"
+  version: 0.31.1
+digest: sha256:cbf875303e2c78254d61ae84ce98f22833420c7c8c79d753dd500b17d5438df3
+generated: "2026-12-14T17:54:05.264254572Z"

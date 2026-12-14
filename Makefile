@@ -103,7 +103,7 @@ test-chart: chart-dependencies
 		--set tokenFetcher.identityKeysURL=http://identity-keys.example/v1/exchange
 	@$(MISE_EXEC) helm lint charts/dsx-token-fetcher-example \
 		--set audience=spiffe://ds9.dsx.nvid.id/openbao
-	@$(MISE_EXEC) helm lint charts/nats-2.14.2.tgz -f local-e2e-tests/k1/nats/values.yaml
+	@$(MISE_EXEC) helm lint charts/nats-2.15.3.tgz -f local-e2e-tests/k1/nats/values.yaml
 	@# Normal E2E values disable metrics, so lint the optional ServiceMonitor resources separately.
 	@$(MISE_EXEC) helm lint charts/dsx-identity $(IDENTITY_E2E_VALUES) -f local-e2e-tests/k2-values.yaml \
 		--set dpuService.imds.enabled=true \
