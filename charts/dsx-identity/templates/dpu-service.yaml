@@ -21,6 +21,9 @@ spec:
       workload:
         {{- toYaml .Values.dpuService.workload | nindent 8 }}
       metadataService:
+        {{- with .Values.dpuService.imds.runtimeClassName }}
+        runtimeClassName: {{ . | quote }}
+        {{- end }}
         image:
           {{- toYaml .Values.dpuService.imds.image | nindent 10 }}
         identityKeysURL: {{ required "dpuService.identityKeysURL is required" .Values.dpuService.identityKeysURL | quote }}
