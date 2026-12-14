@@ -46,6 +46,9 @@ spec:
         {{- . | nindent 8 }}
       {{- end }}
     spec:
+      {{- with .Values.identityKeys.runtimeClassName }}
+      runtimeClassName: {{ . | quote }}
+      {{- end }}
       serviceAccountName: dsx-identity-keys-sa
       topologySpreadConstraints:
         - maxSkew: 1
