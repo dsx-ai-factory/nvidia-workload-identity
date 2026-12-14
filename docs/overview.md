@@ -1,6 +1,6 @@
 # NVIDIA Workload Identity
 
-NVIDIA Workload Identity provides hardware-backed identities for bare-metal
+NVIDIA Workload Identity provides DPU-backed identities for bare-metal
 hosts, [KubeVirt](https://kubevirt.io/user-guide/) VMs, Kubernetes Pods, and workloads in [Kata Containers](https://katacontainers.io/). Each
 workload receives a unique identity containing its tenant, service, and resource
 identity.
@@ -10,9 +10,10 @@ verifies the credential to authenticate the caller. For example, a secrets
 manager can authenticate a VM's tenant identity before applying its rules for
 access to a requested secret.
 
-Identities build from the operator-owned DPU, which runs in zero trust mode. The
-DPU establishes the identity of its paired bare-metal host. The attested host
-provides identities to KubeVirt VMs and Kubernetes Pods. Pods running in Kata
+Identities build from the operator-owned DPU, which runs in
+[BlueField Zero Trust (Restricted) Mode](https://networking-docs.nvidia.com/doca/archive/3-6-1/bluefield-modes-of-operation#DPU-Mode-in-Zero-Trust).
+The DPU establishes the identity of its paired bare-metal host.
+The attested host provides identities to KubeVirt VMs and Kubernetes Pods. Pods running in Kata
 Containers obtain their identities through a proxy that carries the host's [SPIRE](https://spiffe.io/docs/latest/spire-about/)
 Workload API across the guest VM boundary.
 
