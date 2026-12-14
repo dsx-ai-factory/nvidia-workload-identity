@@ -225,7 +225,7 @@ func newEntry(source client.Object, spiffeID, parentID spiffeid.ID, hint, classN
 		sourceNameAnnotation:      source.GetName(),
 	}
 	return &spirev1alpha1.ClusterStaticEntry{
-		TypeMeta: metav1.TypeMeta{APIVersion: spirev1alpha1.GroupVersion.String(), Kind: "ClusterStaticEntry"},
+		TypeMeta: metav1.TypeMeta{APIVersion: spirev1alpha1.SchemeGroupVersion.String(), Kind: "ClusterStaticEntry"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:        childName(source),
 			Labels:      labels,
@@ -246,7 +246,7 @@ func requestForSource(group, kind string) handler.MapFunc {
 	// Existing children are enqueued by add events during informer startup.
 	// Watch relists recover disconnects. Child updates and deletes also requeue
 	// the source so server-side apply restores drift or recreates the child. The
-	// pinned controller-runtime v0.20.4 default 10-hour resync is the final
+	// controller-runtime default 10-hour resync is the final
 	// backstop when no ordinary event is observed. There is no repository scan.
 	return func(_ context.Context, child client.Object) []ctrl.Request {
 		annotations := child.GetAnnotations()
