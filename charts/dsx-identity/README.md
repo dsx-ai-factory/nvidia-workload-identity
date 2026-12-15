@@ -15,7 +15,7 @@ the Identity Controller, Kata support, and DPF child-chart resources.
 | Service monitors (default) | Prometheus Operator CRDs | `ServiceMonitor` and `PodMonitor` |
 | DPU services | DPF `DPUService` CRD and controller | IMDS and token-fetcher child charts |
 | Identity controller | DPU, LaunchLayer, and SPIRE CRDs | Source-to-SPIRE reconciliation |
-| Kata support | Kata nodes, cgroup v2, systemd cgroups | Host-to-guest Workload API proxy |
+| Kata support | Kata nodes, cgroup v2 | Host-to-guest Workload API proxy |
 
 ## Configuration
 
@@ -244,7 +244,7 @@ across the boundary. The [proxy](../../kata-uds-proxy/README.md) forwards it ove
 vsock for selected Kata Pods, independently of token-fetcher injection.
 
 The host proxy uses `hostPID` and writes the host cgroup, so Kata support
-requires `privileged` Pod Security Admission, cgroup v2 with the systemd driver,
+requires `privileged` Pod Security Admission, cgroup v2,
 and `sandbox_cgroup_only = true`. The default `nodeSelector` targets
 `katacontainers.io/kata-runtime=true`. List every enabled Kata RuntimeClass.
 
