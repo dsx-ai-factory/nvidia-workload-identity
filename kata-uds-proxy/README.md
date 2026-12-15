@@ -45,7 +45,7 @@ host cgroup hierarchy, and `CAP_SYS_ADMIN` to enter the host cgroup namespace.
 cgroup namespace, where a QEMU process outside that namespace resolves to a
 `../..` relative path that does not exist under `/sys/fs/cgroup`.
 
-Nodes must use cgroup v2 with the systemd cgroup driver, and Kata must set
+Nodes must use cgroup v2, and Kata must set
 `sandbox_cgroup_only = true`.
 
 The SPIRE agent must set `disable_container_selectors = true` on its Kubernetes
