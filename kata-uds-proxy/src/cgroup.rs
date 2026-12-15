@@ -10,8 +10,8 @@ const CGROUP_V2_ROOT: &str = "/sys/fs/cgroup";
 
 /// Leaf cgroup used when joining the forwarder child for SPIRE attestation.
 ///
-/// Kata QEMU (and the pod sandbox scope) live in `cri-containerd-<sandbox-id>.scope`.
-/// Pod `.slice` parents are cgroup v2 domain nodes and reject processes (`EBUSY`).
+/// Use QEMU's exact cgroup for both systemd and cgroupfs layouts. The kernel
+/// rejects joins to cgroup v2 domain parents that cannot contain processes.
 ///
 /// SPIRE reads pod UID from this cgroup path. The sandbox container ID is not listed
 /// in kubelet `ContainerStatuses`, so the agent must set
@@ -19,13 +19,6 @@ const CGROUP_V2_ROOT: &str = "/sys/fs/cgroup";
 /// selectors only (`k8s:pod-name`, `k8s:pod-uid`, …) without matching a container ID.
 pub fn workload_cgroup_for_qemu_pid(qemu_pid: i32) -> Result<PathBuf> {
     let rel = cgroup_v2_relative_path(qemu_pid)?;
-    if !rel.as_os_str().to_string_lossy().ends_with(".scope") {
-        return Err(anyhow!(
-            "qemu pid {} cgroup {} is not a leaf .scope (cannot join)",
-            qemu_pid,
-            rel.display()
-        ));
-    }
     Ok(PathBuf::from(CGROUP_V2_ROOT).join(rel))
 }
 

@@ -320,8 +320,7 @@ kataSupport:
   # Both halves of the proxy must agree on this vsock port.
   vsockPort: 3978
   # The Kata operator labels every node that provides a Kata runtime. The host
-  # proxy also requires cgroup v2, the systemd cgroup driver, and Kata configured
-  # with sandbox_cgroup_only=true.
+  # proxy also requires cgroup v2 and Kata configured with sandbox_cgroup_only=true.
   nodeSelector:
     katacontainers.io/kata-runtime: "true"
   tolerations: []
