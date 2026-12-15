@@ -225,3 +225,24 @@ DPU file delivery, Pod and VM identity delivery through both bindings, shard iso
 propagation, aggregate JWKS behavior, OpenBao authorization, restart recovery,
 and signing-key rotation. External DPU and standalone-host hardware is not
 modeled as Kubernetes Nodes.
+
+### Kata
+
+The Kata suite uses a clean k1 Kind cluster with its default network. Its
+Skaffold profile deploys real SPIRE, the Kata proxy, and the admission policies
+before starting Identity Keys and the token-fetcher client in separate Kata
+QEMU guests.
+
+The Linux host must expose KVM and vhost-vsock inside the Kind node. The fixture
+starts the node's system D-Bus for Kata's systemd scopes and enlarges its
+private shared memory mount for QEMU guest RAM.
+
+```bash
+make install-kata
+make test-kata
+mise exec -- kind delete cluster --name k1
+```
+
+The test fetches a SPIRE JWT-SVID through the guest Workload API. It verifies the
+exchanged DSX JWT-SVID against Keys' JWKS and checks that it identifies the
+client Pod UID and node and carries the requested audience.

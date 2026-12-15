@@ -4,8 +4,8 @@
 # NVIDIA Workload Identity Makefile
 
 .PHONY: preflight local-registry
-.PHONY: help install clean
-.PHONY: test test-k2-identity test-cross-shard status
+.PHONY: help install install-kata clean
+.PHONY: test test-k2-identity test-cross-shard test-kata status
 .PHONY: k1-cluster k2-cluster
 .PHONY: validate test-go test-rust test-shell test-chart test-skaffold chart-dependencies
 .PHONY: test-licenses update-licenses
@@ -134,6 +134,12 @@ install: k1-cluster k2-cluster ## Install the complete local environment
 	@trap '$(MISE_EXEC) ./local-e2e-tests/cleanup-secret-sources.sh' EXIT INT TERM; \
 		$(SKAFFOLD_RUN)
 
+install-kata: k1-cluster ## Install the Kata identity fixture
+	@trap '$(MISE_EXEC) ./local-e2e-tests/cleanup-secret-sources.sh' EXIT INT TERM; \
+		$(SKAFFOLD_RUN) -p kata -m kata-client \
+			-b dsx-identity-keys -b dsx-token-fetcher -b dsx-spire-server \
+			-b e2e-probe -b dsx-kata-uds-proxy
+
 clean: ## Clean up: Remove both Kind clusters
 	@echo "Cleaning up..."
 	@$(MISE_EXEC) kind delete cluster --name k1
@@ -145,6 +151,9 @@ test: ## Run the complete integration test sequence
 
 test-k2-identity:
 	@$(MISE_EXEC) ./local-e2e-tests/k2/verify-identity.sh
+
+test-kata:
+	@$(MISE_EXEC) ./local-e2e-tests/kata/verify-identity.sh
 
 test-cross-shard:
 	@$(MISE_EXEC) ./local-e2e-tests/verify-e2e.sh

@@ -1,0 +1,20 @@
+# Use the Rust QEMU runtime and its sandbox cgroup for SPIRE Pod attestation.
+shims:
+  disableAll: true
+  qemu-runtime-rs:
+    enabled: true
+    dropIn: |
+      [runtime]
+      sandbox_cgroup_only = true
+# Keys runs on the seed node while the worker SPIRE agent bootstraps.
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+# AF_VSOCK ports are host-wide, including across Kind node containers.
+# One Kata node keeps the node-local host proxy listener unique.
+nodeSelector:
+  kubernetes.io/hostname: k1-control-plane
+# The upstream helper defaults to latest. Pin its Kubernetes client image.
+kubectlImage:
+  tag: v1.36.4
