@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dsx-identity-kata-e2e
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: e2e-kata-client
+  namespace: dsx-identity-kata-e2e
+  annotations:
+    spiffe.nvidia.com/inject-dsx-token-fetcher: "true"
+    spiffe.nvidia.com/token-audience: spiffe://ds9.dsx.nvid.id/kata-e2e
+  labels:
+    spiffe.nvidia.com/service: dsx
+spec:
+  runtimeClassName: kata-qemu-runtime-rs
+  nodeSelector:
+    kubernetes.io/hostname: k1-control-plane
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: identity-probe
+      image: dsx-identity/e2e-probe:0.1.0
+      command: ["tail", "-f", "/dev/null"]
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {cpu: 100m, memory: 128Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: spiffe-csi
+          mountPath: /var/run/secrets/spire.io
+          readOnly: true
+  volumes:
+    - name: spiffe-csi
+      csi:
+        driver: csi.spiffe.io
+        readOnly: true

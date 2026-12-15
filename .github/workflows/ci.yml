@@ -108,6 +108,10 @@ jobs:
           test -d /sys/module/openvswitch
           test -d /sys/module/nft_socket
           test -d /sys/module/vrf
+          sudo modprobe kvm_intel
+          sudo modprobe vhost_vsock
+          test -c /dev/kvm
+          test -c /dev/vhost-vsock
           docker info
           df -h
           free -h
@@ -142,6 +146,13 @@ jobs:
           mise exec -- kubectl --context kind-k2 --request-timeout=10s \
             logs -n tenant-tenant1 -l kubevirt.io=virt-launcher \
             -c metadata-service --tail=20 --prefix
+      - name: Install Kata identity fixture
+        run: |
+          # The standalone Kata profile owns the identity shard in k1.
+          mise exec -- kind delete cluster --name k1
+          make install-kata SKAFFOLD_RUN="mise exec -- skaffold run --iterative-status-check=false --tag=${GITHUB_SHA}"
+      - name: Verify Kata guest identity
+        run: make test-kata
       - name: E2E failure diagnostics
         if: failure() && steps.tools.outcome == 'success'
         run: |

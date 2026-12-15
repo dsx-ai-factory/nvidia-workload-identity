@@ -1,0 +1,99 @@
+apiVersion: skaffold/v4beta14
+kind: Config
+metadata:
+  name: kata-runtime
+deploy:
+  kubeContext: kind-k1
+  statusCheckDeadlineSeconds: 1200
+  helm:
+    hooks:
+      before:
+        - host:
+            command: [local-e2e-tests/kata/prepare-node.sh]
+    flags:
+      install: ["--timeout=1200s"]
+      upgrade: ["--timeout=1200s"]
+    releases:
+      - name: kata-deploy
+        remoteChart: oci://ghcr.io/kata-containers/kata-deploy-charts/kata-deploy
+        version: 4.4.0
+        namespace: kata-system
+        createNamespace: true
+        wait: true
+        valuesFiles:
+          - ../local-e2e-tests/kata/values.yaml
+---
+apiVersion: skaffold/v4beta14
+kind: Config
+metadata:
+  name: kata-identity
+requires:
+  - path: images.yaml
+    configs: [images]
+  - path: dependencies.yaml
+    configs: [chart-dependencies]
+  - path: secrets.yaml
+    configs: [identity-secrets-k1]
+  - path: k1.yaml
+    configs: [spire-crds-k1]
+  - configs: [kata-runtime]
+deploy:
+  kubeContext: kind-k1
+  statusCheckDeadlineSeconds: 300
+  helm:
+    releases:
+      - name: dsx-identity
+        chartPath: ../charts/dsx-identity
+        namespace: dsx-identity
+        skipBuildDependencies: true
+        wait: true
+        valuesFiles:
+          - ../local-e2e-tests/identity-e2e-values.yaml
+          - ../local-e2e-tests/k1-values.yaml
+          - ../local-e2e-tests/kata/seed-values.yaml
+        setValueTemplates:
+          kataSupport.image.repository: "{{.IMAGE_REPO_dsx_identity_dsx_kata_uds_proxy}}"
+          kataSupport.image.tag: "{{.IMAGE_TAG_dsx_identity_dsx_kata_uds_proxy}}"
+          podTokenFetcher.image.repository: "{{.IMAGE_REPO_dsx_identity_dsx_token_fetcher}}"
+          podTokenFetcher.image.tag: "{{.IMAGE_TAG_dsx_identity_dsx_token_fetcher}}"
+          spire.spire-server.image.registry: ""
+          spire.spire-server.image.repository: "{{.IMAGE_REPO_dsx_identity_dsx_spire_server}}"
+          spire.spire-server.image.tag: "{{.IMAGE_TAG_dsx_identity_dsx_spire_server}}"
+---
+apiVersion: skaffold/v4beta14
+kind: Config
+metadata:
+  name: kata-keys
+requires:
+  - configs: [kata-identity]
+deploy:
+  kubeContext: kind-k1
+  statusCheckDeadlineSeconds: 300
+  helm:
+    releases:
+      - name: dsx-identity-keys
+        chartPath: ../charts/dsx-identity
+        namespace: dsx-identity
+        skipBuildDependencies: true
+        wait: true
+        valuesFiles:
+          - ../local-e2e-tests/identity-e2e-values.yaml
+          - ../local-e2e-tests/k1-values.yaml
+          - ../local-e2e-tests/kata/keys-values.yaml
+        setValueTemplates:
+          identityKeys.image.repository: "{{.IMAGE_REPO_dsx_identity_dsx_identity_keys}}"
+          identityKeys.image.tag: "{{.IMAGE_TAG_dsx_identity_dsx_identity_keys}}"
+---
+apiVersion: skaffold/v4beta14
+kind: Config
+metadata:
+  name: kata-client
+requires:
+  - configs: [kata-keys]
+manifests:
+  rawYaml:
+    - ../local-e2e-tests/kata/client.yaml
+deploy:
+  kubeContext: kind-k1
+  statusCheckDeadlineSeconds: 300
+  kubectl: {}
