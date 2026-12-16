@@ -30,8 +30,9 @@ main() {
     # Endpoint publication can precede connectivity from the API server to the
     # webhook. Retry admission transport errors while the service comes up.
     deadline=$((SECONDS + 120))
-    while ((SECONDS < deadline)); do
+    while true; do
         remaining=$((deadline - SECONDS))
+        ((remaining > 0)) || break
         if output=$(timeout --kill-after=1s "${remaining}s" \
             kubectl apply -f - --context "${CONTEXT}" <<<"${manifest}" 2>&1); then
             log_success "MetalLB address pool is ready"
