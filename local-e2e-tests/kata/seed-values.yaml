@@ -1,0 +1,20 @@
+spire:
+  spire-agent:
+    workloadAttestors:
+      k8s:
+        # Kata connects as the whole sandbox, so SPIRE uses Pod selectors.
+        disableContainerSelectors: true
+kataSupport:
+  enabled: true
+  nodeSelector:
+    kubernetes.io/hostname: k1-control-plane
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+identityKeys:
+  # The dependent Keys release starts after the guest proxy policy is installed.
+  enabled: false
+podTokenFetcher:
+  enabled: true
+  identityKeysURL: http://dsx-identity-keys.dsx-identity.svc.cluster.local:8080/v1/exchange

@@ -15,3 +15,11 @@ requires:
     configs:
       - vm-k2
       - k2-fixture
+profiles:
+  - name: kata
+    patches:
+      - op: add
+        path: /requires/-
+        value:
+          path: skaffold/kata.yaml
+          configs: [kata-client]
