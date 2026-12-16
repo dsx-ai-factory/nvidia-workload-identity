@@ -12,7 +12,7 @@ CONTEXT=kind-k1
 source "${PROJECT_ROOT}/local-e2e-tests/common.sh"
 
 main() {
-    local manifest subnet_prefix
+    local manifest subnet_prefix output deadline remaining
 
     validate_context_exists "${CONTEXT}"
     subnet_prefix=$(docker network inspect kind \
@@ -27,8 +27,27 @@ main() {
         crd/ipaddresspools.metallb.io crd/l2advertisements.metallb.io >/dev/null
     manifest=$(<"${SCRIPT_DIR}/address-pool.yaml.tmpl")
     manifest=${manifest//SUBNET_PREFIX/${subnet_prefix}}
-    kubectl apply -f - --context "${CONTEXT}" <<<"${manifest}" >/dev/null
-    log_success "MetalLB address pool is ready"
+    # Endpoint publication can precede connectivity from the API server to the
+    # webhook. Retry admission transport errors while the service comes up.
+    deadline=$((SECONDS + 120))
+    while ((SECONDS < deadline)); do
+        remaining=$((deadline - SECONDS))
+        if output=$(timeout --kill-after=1s "${remaining}s" \
+            kubectl apply -f - --context "${CONTEXT}" <<<"${manifest}" 2>&1); then
+            log_success "MetalLB address pool is ready"
+            return 0
+        fi
+        printf '%s\n' "${output}" >&2
+        case "${output}" in
+            *'failed to call webhook: Post "https://metallb-webhook-service.metallb-system.svc:'*) ;;
+            *) return 1 ;;
+        esac
+        if ((SECONDS < deadline)); then
+            sleep 1
+        fi
+    done
+    log_error "Timed out applying the MetalLB address pool"
+    return 1
 }
 
 trap 'log_error "Script interrupted"; exit 1' INT TERM
