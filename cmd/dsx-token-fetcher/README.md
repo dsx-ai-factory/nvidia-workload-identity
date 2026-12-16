@@ -32,6 +32,7 @@ to the shared Pod volume.
 | `--identity-keys-url` | required | RFC 8693 endpoint of the reachable NVIDIA Workload Identity Keys |
 | `--output` | `/run/secrets/nvidia.com/dsx/token` | DSX JWT-SVID output file |
 | `--health-port` | `8080` | Port for `/healthz` |
+| `--health-host` | empty | Bind host for `/healthz`. Empty listens on all interfaces. Use `127.0.0.1` for a host service |
 | `--log-level` | `info` | Log level: debug, info, warn, or error |
 
 The runtime owns access to the output directory. The fetcher atomically replaces

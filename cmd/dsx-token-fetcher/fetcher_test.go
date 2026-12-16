@@ -175,9 +175,41 @@ func TestStartHealthServerFailsWhenAddressIsInUse(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = listener.Close() })
 
-	server, err := startHealthServer(listener.Addr().String(), http.NotFoundHandler())
+	server, err := startHealthServer("127.0.0.1", listener.Addr().(*net.TCPAddr).Port, http.NotFoundHandler())
 	if err == nil {
 		_ = server.Close()
 		t.Fatal("expected occupied health address to fail synchronously")
+	}
+}
+
+func TestHealthServerLoopback(t *testing.T) {
+	var ready atomic.Bool
+	server, err := startHealthServer("127.0.0.1", 0, healthHandler(&ready))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Close() })
+	host, _, err := net.SplitHostPort(server.Addr)
+	if err != nil || host != "127.0.0.1" {
+		t.Fatalf("health listener = %q, want loopback: %v", server.Addr, err)
+	}
+	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{Proxy: nil}}
+	for _, want := range []int{http.StatusServiceUnavailable, http.StatusOK} {
+		response, err := client.Get("http://" + server.Addr + "/healthz")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != want {
+			t.Fatalf("health status = %d, want %d", response.StatusCode, want)
+		}
+		ready.Store(true)
+	}
+}
+
+func TestHealthServerRejectsInvalidBindAddress(t *testing.T) {
+	if server, err := startHealthServer("127.0.0.1:8080", 8080, http.NotFoundHandler()); err == nil {
+		_ = server.Close()
+		t.Fatal("expected malformed bind host to fail")
 	}
 }
