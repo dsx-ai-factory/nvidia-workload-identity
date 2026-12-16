@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -134,12 +135,12 @@ func healthHandler(ready *atomic.Bool) http.Handler {
 	})
 }
 
-func startHealthServer(address string, handler http.Handler) (*http.Server, error) {
-	listener, err := net.Listen("tcp", address)
+func startHealthServer(host string, port int, handler http.Handler) (*http.Server, error) {
+	listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err != nil {
 		return nil, err
 	}
-	server := &http.Server{Addr: address, Handler: handler}
+	server := &http.Server{Addr: listener.Addr().String(), Handler: handler}
 	go func() {
 		if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
 			slog.Error("Health server failed", "error", err)
@@ -156,6 +157,7 @@ func run() (runErr error) {
 		logLevel        slog.Level
 		identityKeysURL = flag.String("identity-keys-url", "", "RFC 8693 endpoint of NVIDIA Workload Identity Keys")
 		healthPort      = flag.Int("health-port", 8080, "Port for the /healthz endpoint")
+		healthHost      = flag.String("health-host", "", "Bind host for /healthz (empty listens on all interfaces)")
 		svidHint        = flag.String("svid-hint", "", "Optional exact JWT-SVID hint override")
 	)
 	flag.TextVar(&logLevel, "log-level", slog.LevelInfo, "log level (debug, info, warn, error)")
@@ -179,11 +181,12 @@ func run() (runErr error) {
 		"output", *outputPath,
 		"identity_keys_url", *identityKeysURL,
 		"health_port", *healthPort,
+		"health_host", *healthHost,
 		"svid_hint", *svidHint)
 
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", healthHandler(&ready))
-	healthServer, err := startHealthServer(fmt.Sprintf(":%d", *healthPort), mux)
+	healthServer, err := startHealthServer(*healthHost, *healthPort, mux)
 	if err != nil {
 		return fmt.Errorf("start health server: %w", err)
 	}
