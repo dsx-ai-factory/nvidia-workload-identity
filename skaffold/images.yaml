@@ -82,3 +82,16 @@ build:
         buildArgs:
           BUILDER_IMG: 127.0.0.1:5002/docker.io/library/golang:1.27.5
           RUNTIME_IMG: 127.0.0.1:5002/docker.io/curlimages/curl:8.24.0
+profiles:
+  - name: kata
+    patches:
+      - op: add
+        path: /build/artifacts/-
+        value:
+          image: dsx-identity/dsx-kata-uds-proxy
+          context: ..
+          docker:
+            dockerfile: kata-uds-proxy/Dockerfile
+            buildArgs:
+              BUILDER_IMG: 127.0.0.1:5002/docker.io/library/rust:1.100.1-alpine
+              RUNTIME_IMG: 127.0.0.1:5002/docker.io/library/alpine:3.24.4
