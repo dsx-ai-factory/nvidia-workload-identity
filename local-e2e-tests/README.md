@@ -221,7 +221,8 @@ make clean
 ```
 
 The E2E suite verifies operator-host IMDS through both `dsx_imds` plugin halves,
-DPU file delivery, Pod and VM identity delivery through both bindings, shard isolation, NATS KV
-propagation, aggregate JWKS behavior, OpenBao authorization, restart recovery,
-and signing-key rotation. External DPU and standalone-host hardware is not
-modeled as Kubernetes Nodes.
+DPU file delivery, Pod and VM identity delivery through both bindings, shard
+isolation, NATS KV propagation, aggregate JWKS behavior, OpenBao authorization,
+and restart recovery. It also verifies exchange, JWKS, and discovery on the k1
+signer with NATS disabled. External DPU and standalone-host hardware are outside
+the Kind topology.

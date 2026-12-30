@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/spiffe/go-spiffe/v2/spiffeid"
@@ -28,6 +30,94 @@ import (
 	"dsx-identity/internal/signingkey"
 	"dsx-identity/internal/watch"
 )
+
+func TestPublicKeyFilesRequireNATSDisabled(t *testing.T) {
+	for _, args := range [][]string{
+		{"--public-key-file=public.json"},
+		{"--public-key-file=public.json", "--disable-nats=false"},
+	} {
+		err := run(flag.NewFlagSet(t.Name(), flag.ContinueOnError), args)
+		if err == nil || err.Error() != "--public-key-file requires --disable-nats" {
+			t.Fatalf("run(%v) = %v, want public key file conflict", args, err)
+		}
+	}
+}
+
+func TestReloadExternalKeysets(t *testing.T) {
+	for _, order := range [][]string{
+		{"private", "active", "public"}, {"private", "public", "active"},
+		{"active", "private", "public"}, {"active", "public", "private"},
+		{"public", "private", "active"}, {"public", "active", "private"},
+	} {
+		t.Run(fmt.Sprint(order), func(t *testing.T) {
+			first, second, peer := keytest.TestJWK(t, "", false), keytest.TestJWK(t, "", false), keytest.TestJWK(t, "", false)
+			firstID, secondID, peerID := keytest.SigningKID(t, first), keytest.SigningKID(t, second), keytest.SigningKID(t, peer)
+			firstPEM, secondPEM := keytest.PublicKeyPEM(t, first), keytest.PublicKeyPEM(t, second)
+			keysetPath, activePath := keytest.WriteSigningFiles(t, []jose.JSONWebKey{first}, firstID)
+			newKeyset, newActive := keytest.WriteSigningFiles(t, []jose.JSONWebKey{first, second}, secondID)
+			publicPath := keytest.WritePEMKeysetFile(t, firstPEM)
+			newPublic := keytest.WritePEMKeysetFile(t, firstPEM, secondPEM)
+			peerPath := keytest.WritePEMKeysetFile(t, keytest.PublicKeyPEM(t, peer))
+			retired := keytest.WritePEMKeysetFile(t, secondPEM)
+			reloader, err := signingkey.NewReloader(keysetPath, activePath, publicPath, peerPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			synctest.Test(t, func(t *testing.T) {
+				registry := keydistribution.NewRegistry(reloader.Source())
+				defer registry.Close()
+				server := &identityKeysServer{signingKeys: reloader.Source(), registry: registry, issuer: testIssuer}
+				ctx, cancel := context.WithCancel(t.Context())
+				done := make(chan struct{})
+				go func() {
+					defer close(done)
+					var watchers []watch.Watcher[filewatch.Change]
+					for _, path := range []string{keysetPath, activePath, publicPath, peerPath} {
+						watchers = append(watchers, filewatch.Contents(path, watch.Polling(30*time.Second)))
+					}
+					if err := reloader.Run(ctx, watch.Composite(watchers...)); err != nil {
+						t.Error(err)
+					}
+				}()
+				defer func() { cancel(); <-done }()
+				tick := func() {
+					// Advance the polling deadline in virtual time after a missed event.
+					time.Sleep(30 * time.Second)
+					synctest.Wait()
+				}
+				synctest.Wait()
+				assertReloadedKeys(t, server, firstID, firstID, peerID)
+				updates := map[string]struct{ path, source string }{
+					"private": {keysetPath, newKeyset}, "active": {activePath, newActive}, "public": {publicPath, newPublic},
+				}
+				active, published := firstID, []string{firstID, peerID}
+				activeRequested := false
+				for i, update := range order {
+					file := updates[update]
+					copySigningFile(t, file.path, file.source)
+					tick()
+					if update == "active" {
+						activeRequested = true
+					}
+					if i == len(order)-1 {
+						active, published = secondID, []string{firstID, secondID, peerID}
+					} else if update == "public" && !activeRequested {
+						published = []string{firstID, secondID, peerID}
+					}
+					assertReloadedKeys(t, server, active, published...)
+				}
+				if err := os.Remove(publicPath); err != nil {
+					t.Fatal(err)
+				}
+				tick()
+				assertReloadedKeys(t, server, secondID, firstID, secondID, peerID)
+				copySigningFile(t, publicPath, retired)
+				tick()
+				assertReloadedKeys(t, server, secondID, secondID, peerID)
+			})
+		})
+	}
+}
 
 func TestReloadSigningSources(t *testing.T) {
 	for _, projected := range []bool{false, true} {
@@ -157,8 +247,9 @@ func copySigningFile(t *testing.T, path, sourcePath string) {
 
 func assertReloadedKeys(t *testing.T, server *identityKeysServer, active string, want ...string) {
 	t.Helper()
+	handler := server.handler()
 	response := httptest.NewRecorder()
-	server.handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("JWKS status = %d", response.Code)
 	}
@@ -191,6 +282,20 @@ func assertReloadedKeys(t *testing.T, server *identityKeysServer, active string,
 	var claims map[string]any
 	if err := parsed.Claims(keys, &claims); err != nil {
 		t.Fatalf("verify reloaded token: %v", err)
+	}
+	ready := httptest.NewRecorder()
+	handler.ServeHTTP(ready, httptest.NewRequest(http.MethodGet, "/ready", nil))
+	if ready.Code != http.StatusOK {
+		t.Fatalf("readiness status = %d", ready.Code)
+	}
+	discovery := httptest.NewRecorder()
+	handler.ServeHTTP(discovery, httptest.NewRequest(http.MethodGet, "/.well-known/openid-configuration", nil))
+	var config oidc.ProviderConfig
+	if err := json.Unmarshal(discovery.Body.Bytes(), &config); err != nil {
+		t.Fatal(err)
+	}
+	if discovery.Code != http.StatusOK || !slices.Equal(config.Algorithms, []string{"ES256"}) {
+		t.Fatalf("discovery status = %d, algorithms = %v", discovery.Code, config.Algorithms)
 	}
 }
 

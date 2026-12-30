@@ -114,10 +114,10 @@ for the DPF templates used to produce these subjects.
 
 [NVIDIA Workload Identity Keys](../cmd/dsx-identity-keys/README.md) validates
 local SPIRE JWT-SVIDs and issues DSX JWT-SVIDs. By default it publishes public
-signing keys to the [Event Bus](https://docs.nvidia.com/dsx-exchange/architecture#dsx-event-bus) and serves aggregate [JWKS](https://www.rfc-editor.org/rfc/rfc7517#section-5). With [NATS](https://docs.nats.io/nats-concepts/jetstream/key-value-store) disabled it
-serves only local public signing keys. The external Gateway terminates TLS and
-applies source-aware request quotas. Clients configure the Gateway HTTPS
-endpoint.
+signing keys to the [Event Bus](https://docs.nvidia.com/dsx-exchange/architecture#dsx-event-bus) and serves aggregate [JWKS](https://www.rfc-editor.org/rfc/rfc7517#section-5). With [NATS](https://docs.nats.io/nats-concepts/jetstream/key-value-store) disabled, it
+serves public keys from configured files or the local signing keyset by default.
+The external Gateway terminates TLS and applies source-aware request quotas.
+Clients configure the Gateway HTTPS endpoint.
 
 ## DSX IMDS host and VM flows
 

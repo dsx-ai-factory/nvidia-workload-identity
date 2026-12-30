@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dsx-identity-standalone
+resources:
+  - namespace.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+secretGenerator:
+  - name: dsx-identity-keys-signing-keyset
+    files:
+      - keyset.json=generated/keyset.json
+  - name: dsx-identity-keys-active-kid
+    files:
+      - active-kid.json=generated/active-kid.json
+  - name: dsx-identity-keys-public-local
+    files:
+      - public.json=generated/local.json
+  - name: dsx-identity-keys-public-peer
+    files:
+      - public.json=generated/peer.json

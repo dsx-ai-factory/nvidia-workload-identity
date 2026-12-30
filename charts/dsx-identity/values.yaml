@@ -158,6 +158,9 @@ identityKeys:
   # Existing Opaque Secret. active-kid.json must contain
   # {"active_kid":"<RFC 7638 public JWK thumbprint>","alg":"<JOSE algorithm>"}.
   activeKIDSecret: dsx-identity-keys-active-kid
+  # When NATS is disabled, maps each mounted filename to an existing Secret.
+  # Each Secret's public.json must contain {"keys":["<PKIX public key PEM>", ...]}.
+  publicKeySecrets: {}
   # Existing Secret or ConfigMap volumes and mounts for the Identity Keys process.
   extraVolumes: []
   extraVolumeMounts: []

@@ -44,10 +44,11 @@ NVIDIA Workload Identity Keys live but not ready while it reconnects.
 Instances using the same bucket converge on the same aggregate, so relying
 parties can use the JWKS from any reachable NVIDIA Workload Identity Keys.
 
-`--disable-nats` skips the Event Bus connection and serves only the local public
-signing keys. Readiness then depends only on the local key registry. This mode
-does not distribute keys between shards, so each relying party must use the
-JWKS endpoint for the shard that issued its tokens.
+With `--disable-nats`, readiness depends on the local key registry. Supply
+`--public-key-file` once per file to serve [public keysets](../../charts/dsx-identity/README.md#public-key-secrets)
+containing `{"keys":["<PKIX PUBLIC KEY PEM>", ...]}`. Without public key files,
+each shard serves its local public keys, and relying parties use the issuing
+shard's JWKS endpoint.
 
 ## Token claims
 
@@ -91,8 +92,8 @@ flowchart TB
   E3 <-->|"local keys out, all public keys in"| BUS
 ```
 
-The local E2E fixture uses two NVIDIA Workload Identity Keys instances in the
-same subject space:
+The local NATS E2E fixture uses two NVIDIA Workload Identity Keys instances in
+the same subject space:
 
 ```mermaid
 flowchart LR
@@ -146,26 +147,26 @@ that algorithm:
 {"active_kid":"<kid>","alg":"ES256"}
 ```
 
-Each instance watches both mounted sources with filesystem notifications and
+Each instance watches mounted key files with filesystem notifications and
 polls for content changes every 30 seconds. `--file-watch-poll-interval` sets
-the polling interval. Both watchers detect Kubernetes Secret symlink updates.
-Each file change validates the keyset and active-key pair. A valid pair replaces the active
-signer and local public keys without a restart and triggers NATS publication. Missing,
-malformed, or mismatched sources retain the last valid signer and keys until
-both sources validate. Invalid sources at startup prevent the process from
-starting.
+the polling interval. Watchers detect Kubernetes Secret symlink updates.
+Each file change validates the latest observed contents of the key files. A valid
+set replaces the active signer and public keys without a restart and triggers
+publication if NATS is enabled. Missing, malformed, or mismatched sources retain
+the last valid signer and keys. Invalid sources at startup prevent the process
+from starting.
 
 Rotation first adds and publishes the new key while the old kid remains active.
-Activation changes only the active-kid Secret. Removing an expired old key
-stops its lease refresh, after which it disappears from aggregate JWKS
-responses.
+Activation changes only the active-kid Secret. With NATS, removing an expired
+old key stops its lease refresh, after which it disappears from aggregate JWKS
+responses. See the chart's [rotation instructions](../../charts/dsx-identity/README.md#rotation).
 
 ## HTTP API
 
 | Endpoint | Purpose |
 | --- | --- |
 | `POST /v1/exchange` | Unauthenticated RFC 8693 exchange of a local SPIRE JWT-SVID |
-| `GET /.well-known/jwks.json` | Public JWKS. Aggregate with NATS enabled, local-only with NATS disabled |
+| `GET /.well-known/jwks.json` | Public JWKS from the NATS aggregate, public key files, or local signing keyset |
 | `GET /.well-known/openid-configuration` | Issuer, JWKS URL, and advertised signing algorithms |
 | `GET /live` | Process liveness |
 | `GET /ready` | Public-key registry readiness. Includes NATS connection and KV replay when enabled |
@@ -194,7 +195,8 @@ verifier details.
 | `--file-watch-poll-interval` | `30s` | Positive interval for checking file contents when filesystem notifications are missed |
 | `--active-kid` | `/run/secrets/dsx-identity-keys-active-kid/active-kid.json` | JSON file containing the active signing `kid` and algorithm |
 | `--shard-id` | NATS enabled | Globally unique shard ID in the Event Bus subject space |
-| `--disable-nats` | `false` | Serve local public keys without NATS synchronization |
+| `--disable-nats` | `false` | Serve configured public key files or local public keys |
+| `--public-key-file` | unset | Repeat for each public key file. Requires `--disable-nats` |
 | `--nats-server` | NATS enabled | NATS server URL |
 | `--nats-client-name` | `dsx-identity-keys-<shard-id>` | NATS connection name |
 | `--public-key-ttl` | `10m` | NATS KV entry TTL |

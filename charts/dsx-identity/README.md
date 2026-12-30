@@ -74,7 +74,7 @@ identityKeys:
   signingKeysetSecret: dsx-identity-keys-signing-keyset
   activeKIDSecret: dsx-identity-keys-active-kid
   nats:
-    # Disable to serve only this shard's public signing keys.
+    # Disable to serve public keys from Secrets or the local signing keyset.
     enabled: true
     # Event Bus endpoint used to exchange public keys between shards.
     serverURL: tls://event-bus.example.com:4222
@@ -101,7 +101,7 @@ chart.
 Use `identityKeys.extraVolumes` and `identityKeys.extraVolumeMounts` to mount
 existing Secrets or ConfigMaps into Identity Keys. Each referenced object must
 exist in the release namespace. Use unique volume names and mount paths that
-preserve the signing-key, active-key, NATS credentials, and SPIFFE mounts.
+preserve the signing-key, active-key, public-key, NATS credentials, and SPIFFE mounts.
 
 For a private OAuth2 or NATS TLS CA, mount a PEM bundle as one file in Go's
 default trust directory. The ConfigMap must contain a `ca.crt` key:
@@ -316,6 +316,7 @@ decoded contents below.
 |---|---|---|
 | `identityKeys.signingKeysetSecret` | `keyset.json` | `{"keys":["<PEM-encoded private key>", ...]}` |
 | `identityKeys.activeKIDSecret` | `active-kid.json` | `{"active_kid":"<RFC 7638 public JWK thumbprint>","alg":"<JOSE algorithm>"}` |
+| Each Secret in `identityKeys.publicKeySecrets` | `public.json` | `{"keys":["<PKIX PUBLIC KEY PEM>", ...]}` |
 | `identityKeys.nats.auth.credentialsSecret` | `identityKeys.nats.auth.credentialsKey` | `{"client_id":"<non-empty>","client_secret":"<non-empty>"}` |
 
 Signing keys may be SEC 1 EC, PKCS#1 RSA, or PKCS#8 asymmetric private keys.
@@ -324,11 +325,32 @@ Every key must support the algorithm selected by `active-kid.json`, and
 `EdDSA`, `ES256`, `ES384`, `ES512`, `RS256`, `RS384`, `RS512`, `PS256`, `PS384`,
 and `PS512`.
 
-Identity Keys reloads `keyset.json` and `active-kid.json` when either mounted
-file changes. Filesystem notifications trigger reloads, and
+Identity Keys reloads its mounted key files when any of them changes.
+Filesystem notifications trigger reloads, and
 `identityKeys.fileWatchPollInterval` sets the polling interval (default `30s`).
-Invalid or mismatched sources retain the last valid signer and public keys.
+After startup, invalid or mismatched sources retain the last valid signer and
+public keys.
 It rereads OAuth2 credentials when its cached access token expires.
+
+#### Public key Secrets
+
+Use `identityKeys.publicKeySecrets` with `identityKeys.nats.enabled: false` to
+serve public keys from Secrets.
+
+```yaml
+identityKeys:
+  nats:
+    enabled: false
+  publicKeySecrets:
+    shard-a.json: dsx-identity-keys-public-shard-a
+    shard-b.json: dsx-identity-keys-public-shard-b
+```
+
+Each map key is the filename for the Secret's `public.json` data. Each file
+must contain at least one public key. Each key must appear once across all files
+and support the algorithm in `active-kid.json`. The combined set must include
+the active signer's public key. With an empty map, Identity Keys serves public
+keys from its signing keyset.
 
 #### Vault Secrets Operator example
 
@@ -416,18 +438,18 @@ Vault mounts, paths, authentication, and source field names to the deployment.
 #### Rotation
 
 Signing-key rotation keeps old and new public keys available while issued JWTs
-remain valid:
+remain valid.
 
-1. Add the new private key to the exported keyset without changing the active
-   key.
-2. Wait for Secret synchronization and the new `kid` in
-   `/.well-known/jwks.json`.
-3. Change `active_kid` and `alg`, then wait for exchanged JWTs to use the new
-   key.
-4. Wait for JWTs signed by the old key to expire and downstream [JWKS](https://www.rfc-editor.org/rfc/rfc7517#section-5) caches to
-   refresh.
-5. Remove the old private key from the exported keyset. Its public key remains
-   available until its NATS lease expires.
+1. Add a private key that supports the current `alg` to the signing keyset.
+   If using public key Secrets, add the new public key to its Secret.
+2. Verify `/.well-known/jwks.json` serves the new `kid` from every replica.
+   Allow downstream verifier caches to refresh before changing the active key.
+3. Change `active_kid`, then wait for exchanged DSX JWT-SVIDs to carry the new
+   `kid`.
+4. Wait for JWTs signed by the old key to expire and downstream [JWKS](https://www.rfc-editor.org/rfc/rfc7517#section-5) caches to refresh.
+5. Remove the old private key from the signing keyset. If using public key
+   Secrets, remove the old public key from its Secret. With NATS, the old public
+   key remains available until its lease expires.
 
 OAuth2 credential rotation does not require a restart. Create the replacement
 credential at the issuer, update Vault, wait for the mounted Secret to change and

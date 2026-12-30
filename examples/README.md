@@ -118,5 +118,6 @@ audience: spiffe://ds9.dsx.nvid.id/openbao
 jwks_url: https://identity-keys.shard.example.com/.well-known/jwks.json
 ```
 
-With [NATS](https://docs.nats.io/nats-concepts/jetstream/key-value-store) enabled, every shard serves the aggregate JWKS. With NATS disabled,
-use the issuing shard's endpoint.
+Use an endpoint that serves the issuing shard's public keys. Shards can share
+these keys through [NATS](https://docs.nats.io/nats-concepts/jetstream/key-value-store)
+or [public key Secrets](../charts/dsx-identity/README.md#public-key-secrets).

@@ -337,3 +337,33 @@ deploy:
           'extraObjects[1].data.spiffe-authenticated-policy\.hcl': ../local-e2e-tests/k1/openbao/policies/spiffe-authenticated-policy.hcl
           'extraObjects[1].data.tenant-operator-1-policy\.hcl': ../local-e2e-tests/k1/openbao/policies/tenant-operator-1-policy.hcl
           'extraObjects[1].data.tenant-tenant-2-policy\.hcl': ../local-e2e-tests/k1/openbao/policies/tenant-tenant-2-policy.hcl
+---
+apiVersion: skaffold/v4beta14
+kind: Config
+metadata:
+  name: standalone-keys-k1
+requires:
+  - path: images.yaml
+    configs:
+      - images
+  - path: secrets.yaml
+    configs:
+      - standalone-key-secrets-k1
+  - configs:
+      - k1-fixture
+deploy:
+  kubeContext: kind-k1
+  statusCheckDeadlineSeconds: 180
+  tolerateFailuresUntilDeadline: true
+  helm:
+    releases:
+      - name: standalone-keys
+        chartPath: ../charts/dsx-identity
+        namespace: dsx-identity-standalone
+        skipBuildDependencies: true
+        valuesFiles:
+          - ../local-e2e-tests/identity-e2e-values.yaml
+          - ../local-e2e-tests/k1/standalone-keys-values.yaml
+        setValueTemplates:
+          identityKeys.image.repository: "{{.IMAGE_REPO_dsx_identity_dsx_identity_keys}}"
+          identityKeys.image.tag: "{{.IMAGE_TAG_dsx_identity_dsx_identity_keys}}"

@@ -15,12 +15,11 @@ import (
 	"strings"
 
 	"github.com/go-jose/go-jose/v4"
+
+	"dsx-identity/internal/filewatch"
 )
 
-// privateKeyset reads keyset.json as
-// {"keys":["<Transit-exported private PEM>", ...]}.
-// Entries may be SEC 1 EC, PKCS#1 RSA, or PKCS#8 asymmetric private keys.
-type privateKeyset struct {
+type pemKeyset struct {
 	Keys []string `json:"keys"`
 }
 
@@ -32,7 +31,7 @@ type activeKeysetDocument struct {
 	Algorithm jose.SignatureAlgorithm `json:"alg"`
 }
 
-func parseSigningKeys(rawKeyset, rawKID []byte) (*Snapshot, error) {
+func parseSigningKeys(rawKeyset, rawKID []byte, publicFiles []filewatch.Change) (*Snapshot, error) {
 	var activeDocument activeKeysetDocument
 	if err := json.Unmarshal(rawKID, &activeDocument); err != nil {
 		return nil, fmt.Errorf("parse active kid: %w", err)
@@ -41,7 +40,7 @@ func parseSigningKeys(rawKeyset, rawKID []byte) (*Snapshot, error) {
 		return nil, fmt.Errorf("active kid: %w", err)
 	}
 
-	var document privateKeyset
+	var document pemKeyset
 	if err := json.Unmarshal(rawKeyset, &document); err != nil {
 		return nil, fmt.Errorf("parse signing keyset: %w", err)
 	}
@@ -61,13 +60,22 @@ func parseSigningKeys(rawKeyset, rawKID []byte) (*Snapshot, error) {
 			return nil, fmt.Errorf("signing keyset contains duplicate kid %q", key.KeyID)
 		}
 		seen[key.KeyID] = struct{}{}
-		public = append(public, key.Public())
+		if len(publicFiles) == 0 {
+			public = append(public, key.Public())
+		}
 		if key.KeyID == activeDocument.ActiveKID {
 			active = &key
 		}
 	}
 	if active == nil {
 		return nil, fmt.Errorf("active kid %q not found in signing keyset", activeDocument.ActiveKID)
+	}
+	if len(publicFiles) != 0 {
+		var err error
+		public, err = parsePublicKeysets(publicFiles, activeDocument)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	signer, err := jose.NewSigner(
@@ -78,6 +86,35 @@ func parseSigningKeys(rawKeyset, rawKID []byte) (*Snapshot, error) {
 		return nil, fmt.Errorf("create signer for active kid %q: %w", activeDocument.ActiveKID, err)
 	}
 	return newSnapshot(activeDocument.ActiveKID, signer, public), nil
+}
+
+func parsePublicKeysets(files []filewatch.Change, active activeKeysetDocument) ([]jose.JSONWebKey, error) {
+	var keys []jose.JSONWebKey
+	seen := make(map[string]struct{})
+	for _, file := range files {
+		var document pemKeyset
+		if err := json.Unmarshal(file.Contents, &document); err != nil {
+			return nil, fmt.Errorf("parse public keyset %q: %w", file.Path, err)
+		}
+		if len(document.Keys) == 0 {
+			return nil, fmt.Errorf("public keyset %q contains no keys", file.Path)
+		}
+		for i, encoded := range document.Keys {
+			key, err := parsePublicPEM(encoded, active.Algorithm)
+			if err != nil {
+				return nil, fmt.Errorf("public keyset %q key %d: %w", file.Path, i, err)
+			}
+			if _, ok := seen[key.KeyID]; ok {
+				return nil, fmt.Errorf("public keyset %q contains duplicate kid %q", file.Path, key.KeyID)
+			}
+			seen[key.KeyID] = struct{}{}
+			keys = append(keys, key)
+		}
+	}
+	if _, ok := seen[active.ActiveKID]; !ok {
+		return nil, fmt.Errorf("active kid %q not found in public keysets", active.ActiveKID)
+	}
+	return keys, nil
 }
 
 func ParsePrivate(encoded string, algorithm jose.SignatureAlgorithm) (jose.JSONWebKey, error) {

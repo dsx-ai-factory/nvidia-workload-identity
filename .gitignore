@@ -128,6 +128,7 @@ dev/
 debug
 /local-e2e-tests/secret-generators/identity-k1/generated/
 /local-e2e-tests/secret-generators/identity-k2/generated/
+/local-e2e-tests/secret-generators/identity-standalone/generated/
 /local-e2e-tests/k2/vm/generated/
 
 # Terraform
