@@ -27,9 +27,10 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 )
 
-type PrivateKeyset struct {
+type PEMKeyset struct {
 	Keys []string `json:"keys"`
 }
+
 type ActiveKeysetDocument struct {
 	ActiveKID string                  `json:"active_kid"`
 	Algorithm jose.SignatureAlgorithm `json:"alg"`
@@ -80,13 +81,22 @@ func WriteSigningFiles(t *testing.T, keys []jose.JSONWebKey, activeKID string) (
 		}
 		encoded = append(encoded, string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})))
 	}
-	return WriteRawSigningFile(t, PrivateKeyset{Keys: encoded}), WriteActiveKeysetFile(t, activeKID, algorithm)
+	return WritePEMKeysetFile(t, encoded...), WriteActiveKeysetFile(t, activeKID, algorithm)
 }
 
-func WriteRawSigningFile(t *testing.T, keyset PrivateKeyset) string {
+func PublicKeyPEM(t *testing.T, key jose.JSONWebKey) string {
+	t.Helper()
+	der, err := x509.MarshalPKIXPublicKey(key.Public().Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
+}
+
+func WritePEMKeysetFile(t *testing.T, keys ...string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "keyset.json")
-	raw, err := json.Marshal(keyset)
+	raw, err := json.Marshal(PEMKeyset{Keys: keys})
 	if err != nil {
 		t.Fatal(err)
 	}

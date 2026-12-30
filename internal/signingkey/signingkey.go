@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/pem"
 	"fmt"
+	"strings"
 
 	"github.com/go-jose/go-jose/v4"
 )
@@ -44,11 +45,41 @@ func ParsePrivatePEM(encoded string) (jose.JSONWebKey, error) {
 	if !private.Valid() || private.IsPublic() {
 		return jose.JSONWebKey{}, fmt.Errorf("invalid private JWK")
 	}
-	public := private.Public()
+	private.KeyID, err = publicKeyID(private.Public())
+	if err != nil {
+		return jose.JSONWebKey{}, err
+	}
+	return private, nil
+}
+
+func parsePublicPEM(encoded string, algorithm jose.SignatureAlgorithm) (jose.JSONWebKey, error) {
+	block, rest := pem.Decode([]byte(encoded))
+	// Decode can skip text before a valid block, including malformed PEM blocks.
+	if block == nil || block.Type != "PUBLIC KEY" || !strings.HasPrefix(encoded, "-----BEGIN PUBLIC KEY-----") || strings.Count(encoded, "-----BEGIN ") != 1 {
+		return jose.JSONWebKey{}, fmt.Errorf("expected a PUBLIC KEY PEM block")
+	}
+	if len(rest) != 0 {
+		return jose.JSONWebKey{}, fmt.Errorf("PEM contains trailing data")
+	}
+	material, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return jose.JSONWebKey{}, fmt.Errorf("parse public key: %w", err)
+	}
+	public := jose.JSONWebKey{Key: material, Algorithm: string(algorithm), Use: "sig"}
+	public.KeyID, err = publicKeyID(public)
+	if err != nil {
+		return jose.JSONWebKey{}, err
+	}
+	if err := Validate(&public, true); err != nil {
+		return jose.JSONWebKey{}, err
+	}
+	return public, nil
+}
+
+func publicKeyID(public jose.JSONWebKey) (string, error) {
 	thumbprint, err := public.Thumbprint(crypto.SHA256)
 	if err != nil {
-		return jose.JSONWebKey{}, fmt.Errorf("compute public JWK thumbprint: %w", err)
+		return "", fmt.Errorf("compute public JWK thumbprint: %w", err)
 	}
-	private.KeyID = base64.RawURLEncoding.EncodeToString(thumbprint)
-	return private, nil
+	return base64.RawURLEncoding.EncodeToString(thumbprint), nil
 }

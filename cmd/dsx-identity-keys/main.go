@@ -319,9 +319,14 @@ func serveHTTP(ctx context.Context, server *http.Server) error {
 	return group.Wait()
 }
 
-func run() (runErr error) {
+func run(flag *flag.FlagSet, args []string) (runErr error) {
 	var logLevel slog.Level
 	flag.TextVar(&logLevel, "log-level", slog.LevelInfo, "log level (debug, info, warn, error)")
+	var publicKeyFiles []string
+	flag.Func("public-key-file", "JSON file containing public keys (repeatable, requires --disable-nats)", func(path string) error {
+		publicKeyFiles = append(publicKeyFiles, path)
+		return nil
+	})
 	var (
 		listenAddr            = flag.String("listen", ":8080", "HTTP server listen address")
 		socketPath            = flag.String("socket", "", "SPIFFE Workload API socket path")
@@ -344,7 +349,12 @@ func run() (runErr error) {
 		natsIssuerURL         = flag.String("nats-oauth-issuer-url", "", "OAuth2 issuer for NATS token authentication")
 		natsScopes            = flag.String("nats-oauth-scopes", "nats", "comma-separated OAuth2 scopes for NATS; empty requests no scopes")
 	)
-	flag.Parse()
+	if err := flag.Parse(args); err != nil {
+		return err
+	}
+	if len(publicKeyFiles) != 0 && !*disableNATS {
+		return fmt.Errorf("--public-key-file requires --disable-nats")
+	}
 	if *fileWatchPollInterval <= 0 {
 		return fmt.Errorf("file watcher polling interval must be positive")
 	}
@@ -363,7 +373,7 @@ func run() (runErr error) {
 		runErr = errors.Join(runErr, sdk.Shutdown(context.Background()))
 	}()
 
-	signingReloader, err := signingkey.NewReloader(*signingKeyset, *activeKID)
+	signingReloader, err := signingkey.NewReloader(*signingKeyset, *activeKID, publicKeyFiles...)
 	if err != nil {
 		return fmt.Errorf("load signing keyset: %w", err)
 	}
@@ -425,8 +435,8 @@ func run() (runErr error) {
 		"nats_enabled", !*disableNATS,
 	)
 	group, runContext := errgroup.WithContext(ctx)
-	watchers := make([]watch.Watcher[filewatch.Change], 0, 2)
-	for _, path := range []string{*signingKeyset, *activeKID} {
+	watchers := make([]watch.Watcher[filewatch.Change], 0, 2+len(publicKeyFiles))
+	for _, path := range append([]string{*signingKeyset, *activeKID}, publicKeyFiles...) {
 		watchers = append(watchers, filewatch.Contents(path,
 			watch.Composite(filewatch.FSNotify(path), watch.Polling(*fileWatchPollInterval))))
 	}
@@ -441,7 +451,7 @@ func run() (runErr error) {
 }
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(flag.CommandLine, os.Args[1:]); err != nil {
 		slog.Error("NVIDIA Workload Identity Keys failed", "error", err)
 		os.Exit(1)
 	}

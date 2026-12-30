@@ -11,6 +11,7 @@ requires:
     configs:
       - k1-fixture
       - openbao-k1
+      - standalone-keys-k1
   - path: skaffold/k2.yaml
     configs:
       - vm-k2

@@ -5,6 +5,19 @@
 {{- end -}}
 {{- $imageTag := .Values.identityKeys.image.tag | default .Values.global.imageTag | default .Chart.Version -}}
 {{- $natsEnabled := .Values.identityKeys.nats.enabled -}}
+{{- $publicKeySecrets := .Values.identityKeys.publicKeySecrets -}}
+{{- if and $natsEnabled $publicKeySecrets -}}
+{{- fail "identityKeys.publicKeySecrets requires identityKeys.nats.enabled=false" -}}
+{{- end -}}
+{{- range $filename, $secret := $publicKeySecrets -}}
+{{- if or (not $filename) (eq $filename ".") (hasPrefix ".." $filename) (contains "/" $filename) (contains "\x00" $filename) -}}
+{{- fail (printf "identityKeys.publicKeySecrets key %q must be a filename" $filename) -}}
+{{- end -}}
+{{- if not (and (kindIs "string" $secret) $secret) -}}
+{{- fail (printf "identityKeys.publicKeySecrets[%q] must name a Secret" $filename) -}}
+{{- end -}}
+{{- end -}}
+{{- $publicKeyDir := "/run/secrets/dsx-identity-keys-public" -}}
 {{- $natsAuth := .Values.identityKeys.nats.auth -}}
 {{- $natsAuthMode := "" -}}
 {{- $natsCredentialsSecret := "" -}}
@@ -115,6 +128,10 @@ spec:
             {{- end }}
             {{- else }}
             - --disable-nats
+            {{- range $filename, $secret := $publicKeySecrets }}
+            {{- /* Escape $ because Kubernetes expands $(VAR) in container arguments. */}}
+            - {{ printf "--public-key-file=%s/%s" $publicKeyDir $filename | replace "$" "$$" | quote }}
+            {{- end }}
             {{- end }}
             - --log-level={{ .Values.observability.logLevel }}
           securityContext:
@@ -134,6 +151,12 @@ spec:
             - name: active-kid
               mountPath: /run/secrets/dsx-identity-keys-active-kid
               readOnly: true
+            {{- if $publicKeySecrets }}
+            # Mount the directory so Kubernetes can refresh the files atomically.
+            - name: public-keys
+              mountPath: {{ $publicKeyDir }}
+              readOnly: true
+            {{- end }}
             {{- if and $natsEnabled (eq $natsAuthMode "oauth2") }}
             - name: nats-auth
               mountPath: /run/secrets/dsx-identity-keys-nats
@@ -187,6 +210,19 @@ spec:
             items:
               - key: active-kid.json
                 path: active-kid.json
+        {{- if $publicKeySecrets }}
+        - name: public-keys
+          projected:
+            defaultMode: 0440
+            sources:
+              {{- range $filename, $secret := $publicKeySecrets }}
+              - secret:
+                  name: {{ $secret | quote }}
+                  items:
+                    - key: public.json
+                      path: {{ $filename | quote }}
+              {{- end }}
+        {{- end }}
         {{- if and $natsEnabled (eq $natsAuthMode "oauth2") }}
         - name: nats-auth
           secret:

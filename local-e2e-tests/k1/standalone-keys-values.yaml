@@ -1,0 +1,21 @@
+global:
+  dsx:
+    jwtIssuer: https://ds9.dsx.nvid.id
+    region: ds9
+    partition: nvid.id
+
+# The standalone signer uses the existing k1 SPIFFE CSI driver and agent.
+spire:
+  enabled: false
+podTokenFetcher:
+  enabled: false
+
+identityKeys:
+  nats:
+    enabled: false
+  publicKeySecrets:
+    local.json: dsx-identity-keys-public-local
+    peer.json: dsx-identity-keys-public-peer
+  service:
+    nodePort: 30081
+  jwksURL: http://dsx-identity-keys.dsx-identity-standalone.svc.cluster.local:8080/.well-known/jwks.json

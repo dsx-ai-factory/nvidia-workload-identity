@@ -373,7 +373,7 @@ func TestLiveRelyingPartyRejectsMalformedSubject(t *testing.T) {
 	if relyingPartyURL == "" {
 		t.Skip("DSX_E2E_RELYING_PARTY_URL is not set")
 	}
-	var Keyset keytest.PrivateKeyset
+	var Keyset keytest.PEMKeyset
 	if err := json.Unmarshal([]byte(os.Getenv("DSX_E2E_SIGNING_KEYSET")), &Keyset); err != nil {
 		t.Fatalf("parse signing keyset: %v", err)
 	}

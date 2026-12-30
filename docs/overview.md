@@ -20,7 +20,7 @@ Workload API across the guest VM boundary.
 DSX data halls run independent SPIRE deployments, each attesting local nodes and
 workloads and issuing signed identity credentials called [SVIDs](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/#spiffe-verifiable-identity-document-svid). NVIDIA Workload
 Identity Keys exchanges local SPIRE JWT-SVIDs for DSX JWT-SVIDs and distributes
-public signing keys through the [DSX Event Bus](https://docs.nvidia.com/dsx-exchange/architecture#dsx-event-bus), so relying parties can
+public signing keys through the [DSX Event Bus](https://docs.nvidia.com/dsx-exchange/architecture#dsx-event-bus) by default, so relying parties can
 authenticate workloads across data halls.
 
 Kubernetes and DPUService Pods receive DSX JWT-SVIDs through an injected

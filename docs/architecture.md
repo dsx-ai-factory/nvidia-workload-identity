@@ -272,8 +272,9 @@ Install the identity chart once per shard. Each regular management cluster
 that owns DPU or LaunchLayer source CRs runs the Identity Controller for its
 shard. Every NVIDIA Workload Identity Keys instance validates only local SPIRE
 JWT-SVIDs through its node-local Workload API. It serves aggregate public keys
-received through the [Event Bus](https://docs.nvidia.com/dsx-exchange/architecture#dsx-event-bus) when [NATS](https://docs.nats.io/nats-concepts/jetstream/key-value-store) is enabled, or only local public keys
-when NATS is disabled.
+received through the [Event Bus](https://docs.nvidia.com/dsx-exchange/architecture#dsx-event-bus) when [NATS](https://docs.nats.io/nats-concepts/jetstream/key-value-store) is enabled. When NATS is disabled, it serves public
+keys from configured [Kubernetes Secrets](../charts/dsx-identity/README.md#public-key-secrets)
+or the local signing keyset by default.
 
 The Event Bus, OAuth2 provider, and relying parties are external to the
 identity chart.

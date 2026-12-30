@@ -24,8 +24,11 @@ GitHub owns RC-to-stable tagging and release notes.
 - Describe DPU-backed workload identity rooted in the operator-owned DPU,
   which runs in [BlueField Zero Trust (Restricted) Mode](https://networking-docs.nvidia.com/doca/archive/3-6-1/bluefield-modes-of-operation#DPU-Mode-in-Zero-Trust). Call exchanged tokens
   DSX JWT-SVIDs and local SPIRE tokens SPIRE JWT-SVIDs.
-- Write compact, factual sentences with plain words and active verbs. Match the
-  surrounding comments and documentation. Remove words that add no information.
+- Write for the reader in documentation, comments, reviews, pull requests, and
+  status updates. Use compact, factual sentences, established project terms,
+  plain words, and active verbs. Match the surrounding text. Omit process
+  narration, self-assessment, unexplained shorthand, and words that add no
+  information.
 - State supported behavior directly. Avoid AI-speak, marketing language, vague
   qualifiers, invented compound labels, and unsolicited comparisons with
   unsupported behavior. Do not explain a feature by saying what it is not.
@@ -42,13 +45,16 @@ GitHub owns RC-to-stable tagging and release notes.
   semicolons in prose or comments.
 - Comments should explain non-obvious behavior, ordering, ownership, security
   constraints, or workarounds. Do not restate the code.
+- Keep documentation and comment changes proportional to the behavior change.
+  Update affected claims in place and preserve accurate wording, structure, and
+  emphasis. Give new options the same prominence as comparable options.
 - Preserve useful command equivalents and bytecode explanations in comments.
   Keep them accurate when changing the implementation.
 - In Helm templates and YAML, explain non-obvious templating, merge semantics,
   ordering, compatibility, and cross-resource behavior inline.
 - Keep command, package, and chart READMEs scoped to their component. Put
-  architecture explanations in the architecture guide. Rewrite prose only when
-  it meaningfully improves clarity or accuracy. Preserve diagrams by default.
+  architecture explanations in the architecture guide. Preserve diagrams by
+  default.
 - Root and component READMEs describe the chart and applications users run.
   Keep special test setup, fixtures, and E2E workflow instructions in
   `local-e2e-tests/README.md`. Link there when those instructions are needed.
@@ -149,13 +155,11 @@ GitHub owns RC-to-stable tagging and release notes.
   contract that consumes it.
 - Use real positive-path components. Do not substitute fake metadata responders,
   test signers, directly signed tokens, or test-only authentication paths.
-- Run `make validate` for code or configuration changes and complete required CI
-  gates. CI-required validation and E2E jobs must not be manual or allowed to fail.
+- Run `make validate` and the full E2E lifecycle after implementation and
+  review. Both must pass for every change. Complete required CI gates.
+  CI-required validation and E2E jobs must not be manual or allowed to fail.
 - GitLab Pulse and SonarQube scans are advisory. Keep failures visible as warnings
   without blocking the pipeline.
-- Run the full E2E lifecycle after implementation and review work is complete
-  when deployed behavior needs verification. Report exactly what ran and what
-  remains unverified.
 
 ## Reviews
 
@@ -192,7 +196,8 @@ GitHub owns RC-to-stable tagging and release notes.
   in the pull request body.
 - Wrap commit body lines at 72 characters and keep all lines within 100.
 - Keep pull request descriptions concise and easy to understand at a glance.
-  Include only information relevant to the change.
+  Include only information relevant to the change. When reporting tests, name
+  the commands and results. State what remains unverified.
 - Keep each pull request focused and its description current. Verify branch,
   title, description, complete commit range, and clean worktree before handoff.
 - Open pull requests ready for review unless the user requests Draft status.

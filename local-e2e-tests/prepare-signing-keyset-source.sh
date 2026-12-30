@@ -10,7 +10,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONTEXT="${1:-}"
 VALUES_FILE="${2:-}"
 OUTPUT_DIR="${3:-}"
-NAMESPACE=dsx-identity
+NAMESPACE="${4:-dsx-identity}"
 TEMP_DIR=""
 
 source "${SCRIPT_DIR}/common.sh"
@@ -49,7 +49,7 @@ publish_sources() {
 main() {
     local keyset_secret active_kid_secret
     if [[ -z "${CONTEXT}" || -z "${VALUES_FILE}" || -z "${OUTPUT_DIR}" ]]; then
-        log_error "Usage: $0 <kube-context> <values-file> <output-directory>"
+        log_error "Usage: $0 <kube-context> <values-file> <output-directory> [namespace]"
         return 1
     fi
 

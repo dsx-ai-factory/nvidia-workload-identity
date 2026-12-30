@@ -365,6 +365,35 @@ assert_full_aggregates() {
     return 1
 }
 
+verify_standalone_keys() {
+    local namespace=dsx-identity-standalone
+    local svid="$1" subject="$2" node_address url jwks discovery token kid expected_kid
+    node_address=$(docker inspect k1-control-plane --format '{{(index .NetworkSettings.Networks "kind").IPAddress}}')
+    url="http://${node_address}:30081"
+    expected_kid=$(kubectl --context "${K1_CONTEXT}" -n "${namespace}" get secret "${ACTIVE_KID_SECRET}" \
+        -o json | jq -er '.data["active-kid.json"]' | base64 -d | jq -er '.active_kid')
+
+    token=$(exchange_spire_svid "${url}" "${svid}")
+    assert_token_contract "standalone NVIDIA Workload Identity Keys" "${token}" "${subject}"
+    kid=$(token_kid "${token}")
+    if [[ "${kid}" != "${expected_kid}" ]]; then
+        log_error "Standalone token did not use its active signing key"
+        return 1
+    fi
+    jwks=$(external_curl -fsS --max-time 10 "${url}/.well-known/jwks.json")
+    jq -e --arg kid "${kid}" '
+        .keys | length == 2 and
+        all(.alg == "ES256" and (has("d") | not)) and
+        ([.[].kid] | unique | length == 2) and any(.kid == $kid)
+    ' <<<"${jwks}" >/dev/null
+    verify_tokens_with_jwks "${jwks}" "${token}"
+    discovery=$(external_curl -fsS --max-time 10 "${url}/.well-known/openid-configuration")
+    jq -e --arg issuer "${ISSUER}" --arg jwks "http://dsx-identity-keys.${namespace}.svc.cluster.local:8080/.well-known/jwks.json" '
+        .issuer == $issuer and .jwks_uri == $jwks and .id_token_signing_alg_values_supported == ["ES256"]
+    ' <<<"${discovery}" >/dev/null
+    log_success "Standalone exchange, JWKS, and discovery checks passed"
+}
+
 main() {
     local script_started=${SECONDS} setup_started=${SECONDS} stage_started
     local k1_token k2_token k1_subject k2_subject k2_spire_subject k1_spire_id k2_spire_id
@@ -412,13 +441,17 @@ main() {
     }
     log_timing "Pod token delivery" "${stage_started}"
 
-    stage_started=${SECONDS}
     assert_no_token_fetcher_injection "${K2_CONTEXT}" "${K2_SPIRE_POD}" "${K2_SPIRE_NAMESPACE}"
     k1_spire_id=$(internal_pod_subject "${K1_CONTEXT}" "${K1_TRUST_DOMAIN}" "${K1_POD}")
     k2_spire_id=$(internal_pod_subject \
         "${K2_CONTEXT}" "${K2_TRUST_DOMAIN}" "${K2_SPIRE_POD}" "${K2_SPIRE_NAMESPACE}")
     k2_spire_subject=$(pod_subject "${K2_CONTEXT}" "${K2_SPIRE_POD}" "${K2_SPIRE_NAMESPACE}")
     k1_spire_svid=$(fetch_spire_jwt_svid "${K1_CONTEXT}" "${K1_POD}" "${k1_spire_id}" "${AUDIENCE}" dsx-pod)
+    stage_started=${SECONDS}
+    verify_standalone_keys "${k1_spire_svid}" "${k1_subject}"
+    log_timing "standalone exchange and public keys" "${stage_started}"
+
+    stage_started=${SECONDS}
     k2_spire_svid=$(fetch_spire_jwt_svid \
         "${K2_CONTEXT}" "${K2_SPIRE_POD}" "${k2_spire_id}" "${AUDIENCE}" dsx-pod \
         "${K2_SPIRE_NAMESPACE}")
