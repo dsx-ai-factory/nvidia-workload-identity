@@ -263,6 +263,10 @@ Native Kubernetes admission policies add sidecars and mounts to selected Pods.
   `/var/run/secrets/spire.io` and `identity-keys-csi` at `/run/dsx`.
 - The Kata policy adds `dsx-kata-guest-proxy` with an in-memory `spiffe-csi`
   volume at `/var/run/secrets/spire.io` for the guest Workload API socket.
+  When Kata support is enabled and `identityKeys.runtimeClassName` matches a
+  configured Kata class, the chart includes both directly in the Keys Pod
+  template. Keys can then start before the policy takes effect. The policy
+  skips Pods that already have the guest proxy.
 
 Whenever `spire.enabled` is true, validation enforces operator Pod service and
 role label formats.

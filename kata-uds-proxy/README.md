@@ -59,10 +59,12 @@ The identity chart owns both halves and ships them disabled. Enable
 `kataSupport` and list every Kata RuntimeClass in use. See the
 [identity chart configuration](../charts/dsx-identity/README.md#configuration).
 The host DaemonSet renders from
-`charts/dsx-identity/templates/kata-support.yaml`, and the guest sidecar is
-injected by the `add-kata-guest-proxy` rule in
-`charts/dsx-identity/templates/pod-token-fetcher.yaml`, which also replaces the
-unusable CSI volume with an `emptyDir`.
+`charts/dsx-identity/templates/kata-support.yaml`. For Keys on a selected Kata
+RuntimeClass, the chart includes the guest sidecar and an in-memory `emptyDir`
+in the Deployment so the first Pods do not depend on admission ordering.
+For other matching Pods, the `inject-dsx-kata-guest-proxy` policy in
+`charts/dsx-identity/templates/kata-injection-policy.yaml` injects the sidecar
+and replaces the CSI volume with an `emptyDir`.
 
 Both halves must agree on `kataSupport.vsockPort`. The guest connects to context
 ID 2, which always means the host.

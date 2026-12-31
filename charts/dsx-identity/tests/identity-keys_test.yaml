@@ -30,6 +30,81 @@ tests:
           of: PodDisruptionBudget
         documentIndex: 1
 
+  - it: supplies the guest Workload API socket before admission starts
+    set:
+      kataSupport.enabled: true
+      kataSupport.runtimeClassNames: [custom-kata]
+      kataSupport.image.repository: example.com/proxy
+      kataSupport.image.tag: guest
+      kataSupport.vsockPort: 4096
+      identityKeys.runtimeClassName: custom-kata
+      global.imageTag: keys
+    template: templates/identity-keys-deployment.yaml
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[0]
+          value:
+            name: spiffe-csi
+            emptyDir: {medium: Memory, sizeLimit: 1Mi}
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: dsx-kata-guest-proxy
+      - equal:
+          path: spec.template.spec.initContainers[0].restartPolicy
+          value: Always
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: example.com/proxy:guest
+      - contains:
+          path: spec.template.spec.initContainers[0].env
+          content: {name: VSOCK_PORT, value: "4096"}
+      - contains:
+          path: spec.template.spec.initContainers[0].volumeMounts
+          content: {name: spiffe-csi, mountPath: /var/run/secrets/spire.io}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: spiffe-csi, mountPath: /var/run/secrets/spire.io, readOnly: true}
+
+  - it: keeps CSI when Keys uses the default runtime on a Kata-enabled cluster
+    set:
+      kataSupport.enabled: true
+      identityKeys.runtimeClassName: ""
+    template: templates/identity-keys-deployment.yaml
+    documentIndex: 0
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+      - equal:
+          path: spec.template.spec.volumes[0].csi.driver
+          value: csi.spiffe.io
+
+  - it: keeps CSI for runtime classes outside the configured Kata list
+    set:
+      kataSupport.enabled: true
+      identityKeys.runtimeClassName: kata-unlisted
+    template: templates/identity-keys-deployment.yaml
+    documentIndex: 0
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+      - equal:
+          path: spec.template.spec.volumes[0].csi.driver
+          value: csi.spiffe.io
+
+  - it: keeps CSI when Kata support is disabled
+    set:
+      kataSupport.enabled: false
+      identityKeys.runtimeClassName: kata-qemu-runtime-rs
+    template: templates/identity-keys-deployment.yaml
+    documentIndex: 0
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+      - equal:
+          path: spec.template.spec.volumes[0].csi.driver
+          value: csi.spiffe.io
+
   - it: applies pull secrets placement and custom scheduling
     set:
       imagePullSecrets:

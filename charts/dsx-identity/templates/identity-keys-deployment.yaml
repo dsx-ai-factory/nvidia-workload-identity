@@ -4,6 +4,9 @@
 {{- fail "global.dsx.jwtIssuer must be an HTTPS URL containing only a DNS hostname" -}}
 {{- end -}}
 {{- $imageTag := .Values.identityKeys.image.tag | default .Values.global.imageTag | default .Chart.Version -}}
+{{- $kata := .Values.kataSupport -}}
+{{- $runtime := .Values.identityKeys.runtimeClassName -}}
+{{- $guestProxy := and $kata.enabled $runtime (has $runtime $kata.runtimeClassNames) -}}
 {{- $natsEnabled := .Values.identityKeys.nats.enabled -}}
 {{- $natsAuth := .Values.identityKeys.nats.auth -}}
 {{- $natsAuthMode := "" -}}
@@ -46,7 +49,7 @@ spec:
         {{- . | nindent 8 }}
       {{- end }}
     spec:
-      {{- with .Values.identityKeys.runtimeClassName }}
+      {{- with $runtime }}
       runtimeClassName: {{ . | quote }}
       {{- end }}
       serviceAccountName: dsx-identity-keys-sa
@@ -76,6 +79,37 @@ spec:
       {{- with .Values.identityKeys.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $guestProxy }}
+      {{- $proxyTag := $kata.image.tag | default .Values.global.imageTag | default .Chart.Version }}
+      # The first Keys Pods can start before the admission policy is active.
+      # The policy skips Pods that already have this guest proxy.
+      initContainers:
+        - name: dsx-kata-guest-proxy
+          image: "{{ $kata.image.repository }}:{{ $proxyTag }}"
+          imagePullPolicy: {{ $kata.image.pullPolicy }}
+          restartPolicy: Always
+          command: ["/usr/local/bin/guest-entrypoint.sh"]
+          env:
+            - name: SOCK_PATH
+              value: /var/run/secrets/spire.io/spire-agent.sock
+            - name: VSOCK_PORT
+              value: {{ $kata.vsockPort | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              # The entrypoint creates /dev/vsock when the guest omits it.
+              add: ["MKNOD"]
+            readOnlyRootFilesystem: true
+            runAsGroup: 0
+            runAsNonRoot: false
+            runAsUser: 0
+          resources:
+            {{- toYaml $kata.resources.guestProxy | nindent 12 }}
+          volumeMounts:
+            - name: spiffe-csi
+              mountPath: /var/run/secrets/spire.io
       {{- end }}
       containers:
         - name: dsx-identity-keys
@@ -170,9 +204,15 @@ spec:
             periodSeconds: 10
       volumes:
         - name: spiffe-csi
+          {{- if $guestProxy }}
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+          {{- else }}
           csi:
             driver: csi.spiffe.io
             readOnly: true
+          {{- end }}
         - name: signing-keyset
           secret:
             secretName: {{ required "identityKeys.signingKeysetSecret is required" .Values.identityKeys.signingKeysetSecret }}
