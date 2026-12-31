@@ -4,6 +4,9 @@ apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicy
 metadata:
   name: inject-dsx-kata-guest-proxy
+  # Apply both admission resources before Argo CD creates the first Keys Pods.
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
   labels:
     {{- include "dsx-identity.labels" (dict "name" "kata-guest-proxy-policy" "root" .) | nindent 4 }}
 spec:
@@ -153,6 +156,8 @@ apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicyBinding
 metadata:
   name: inject-dsx-kata-guest-proxy
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
   labels:
     {{- include "dsx-identity.labels" (dict "name" "kata-guest-proxy-policy" "root" .) | nindent 4 }}
 spec:
